@@ -4,10 +4,14 @@ import Foundation
 
 enum VideoBuffers {
     static func makePool(configuration: OutputConfiguration = OutputConfiguration()) throws -> CVPixelBufferPool {
+        try makePool(width: configuration.width, height: configuration.height)
+    }
+
+    static func makePool(width: Int, height: Int) throws -> CVPixelBufferPool {
         var pool: CVPixelBufferPool?
         let attributes: [String: Any] = [
-            kCVPixelBufferWidthKey as String: configuration.width,
-            kCVPixelBufferHeightKey as String: configuration.height,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferIOSurfacePropertiesKey as String: [:],
             kCVPixelBufferMetalCompatibilityKey as String: true

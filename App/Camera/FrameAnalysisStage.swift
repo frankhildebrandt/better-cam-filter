@@ -27,6 +27,10 @@ final class FrameAnalysisStage {
     var backgroundEnabled = false {
         didSet { if backgroundEnabled != oldValue { analyzer.reset() } }
     }
+    /// The HyprAvatar stage shows only the cut-out person.
+    var stageEnabled = false {
+        didSet { if stageEnabled != oldValue, !backgroundEnabled { analyzer.reset() } }
+    }
     /// Rear gesture reactions need a person mask while they play.
     var reactionsNeedMask = false
     private let analyzer = SegmentationAnalyzer()
@@ -55,7 +59,8 @@ final class FrameAnalysisStage {
             inputSize = size
         }
         let foreground = FrameComposition.aspectFill(CIImage(cvPixelBuffer: input), in: outputConfiguration.bounds)
-        let segmentation = backgroundEnabled || reactionsNeedMask ? Result { try analyzer.analyze(foreground) } : nil
+        let needsMask = backgroundEnabled || stageEnabled || reactionsNeedMask
+        let segmentation = needsMask ? Result { try analyzer.analyze(foreground) } : nil
         if case .failure = segmentation { analyzer.reset() }
         return AnalyzedFrame(input: input, time: time, foreground: foreground, segmentation: segmentation)
     }

@@ -62,11 +62,10 @@ enum VerifyCameraSettings {
         }
         let processor = FrameProcessor()
         processor.outputConfiguration = configuration
-        let withoutBackground = try processor.process(frame(nil), keepPreviewMask: false)
+        let withoutBackground = try processor.process(frame(nil))
         processor.background = CIImage(color: .blue).cropped(to: configuration.bounds)
-        let unsegmented = try processor.process(frame(nil), keepPreviewMask: false)
-        let segmented = try processor.process(frame(.success(SegmentationAnalysis(primary: mask, supportingPerson: nil))),
-                                              keepPreviewMask: false)
+        let unsegmented = try processor.process(frame(nil))
+        let segmented = try processor.process(frame(.success(SegmentationAnalysis(primary: mask, supportingPerson: nil))))
         precondition(withoutBackground != nil && unsegmented == nil && segmented != nil)
     }
 
