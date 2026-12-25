@@ -28,7 +28,7 @@ struct SegmentationConfiguration: Codable, Equatable, Sendable {
             if let profile = maskProfiles[profileKey] { return profile.sanitized }
             switch provider {
             case .apple: return .original
-            case .appleObjects: return .microphoneSetup
+            case .appleObjects: return .objectCutout
             case .custom: return .balanced
             }
         }
