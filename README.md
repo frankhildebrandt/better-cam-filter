@@ -226,6 +226,12 @@ Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die
 - Videokonferenzen bekommen die Bühne über die Fensterfreigabe von HyprAvatar. Die virtuelle Kamera
   **BetterCam** zeigt weiterhin das normale Bild.
 
+Eine Figur in HyprAvatar kann dich auch nachmachen: Kopf, Blinzeln und Lächeln. In HyprAvatar **Figur → Mach mich
+nach** wählen und in der ersten Sekunde geradeaus schauen, damit BetterCam deine normale Haltung lernt. Für die
+Kamera gilt dasselbe wie oben, im Menü steht dann **Eine Figur in HyprAvatar macht dich nach**. HyprAvatar bekommt
+dafür kein Bild, sondern je Bild nur fünf Zahlen: drei Winkel, Augen und Lächeln. Bei mehreren Menschen zählt das
+größte Gesicht.
+
 ## Hintergründe mit Codex erzeugen
 
 Voraussetzung ist eine aktuelle Codex CLI auf **demselben Mac** mit angemeldetem
@@ -573,6 +579,7 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   → FrameProcessor (Core Image, Vision-Vordergrundmaske + Schutzbereiche)
   ├─ verarbeitete SwiftUI-Vorschau (bis zu 15 FPS)
   ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
+  ├─ FaceFeed (Kopfhaltung, Augen, Lächeln als JSON-Zeilen) → Figur in HyprAvatar
   └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream
                                               → Video-Apps / Browser
 ```
@@ -605,6 +612,9 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   `stage.sock` im App-Group-Ordner, `StageAuthorization` prüft den verbundenen Prozess. Eine bestehende
   Verbindung zählt als Kamerabedarf. Ist ein Empfänger zu langsam, entfallen Bilder für ihn, ohne die
   virtuelle Kamera aufzuhalten.
+- **Shared/Face:** `FaceReader` misst mit Vision das größte Gesicht im Kamerabild, `FaceTracker` macht daraus ruhige
+  Werte relativ zur Haltung der ersten Sekunde, `FaceFeed` sendet sie über `face.sock`. Verbindung und Prüfung
+  des Empfängers teilt es sich mit `Shared/Stage`. Kommt ein Bild an, bevor das letzte gemessen ist, entfällt es.
 
 1080p/30 ist das Ausgabeformat, keine garantierte Verarbeitungsleistung. Vision und
 Kamerahardware bestimmen die effektive Bildrate; die Extension wiederholt bei kurzen

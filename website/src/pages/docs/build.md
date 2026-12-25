@@ -172,3 +172,9 @@ Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die
 - Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
 - Videokonferenzen bekommen die Bühne über die Fensterfreigabe von HyprAvatar. Die virtuelle Kamera
   **BetterCam** zeigt weiterhin das normale Bild.
+
+Eine Figur in HyprAvatar kann dich auch nachmachen: Kopf, Blinzeln und Lächeln. In HyprAvatar **Figur → Mach mich
+nach** wählen und in der ersten Sekunde geradeaus schauen, damit BetterCam deine normale Haltung lernt. Für die
+Kamera gilt dasselbe wie oben, im Menü steht dann **Eine Figur in HyprAvatar macht dich nach**. HyprAvatar bekommt
+dafür kein Bild, sondern je Bild nur fünf Zahlen: drei Winkel, Augen und Lächeln. Bei mehreren Menschen zählt das
+größte Gesicht.
