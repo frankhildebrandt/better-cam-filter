@@ -136,4 +136,21 @@ private final class Stage {
         feed.stop()
         #expect(!FileManager.default.fileExists(atPath: socket.path))
     }
+
+    @Test func aFigureThatFollowsTheFaceStartsTheCameraAndSeesNoRoom() async throws {
+        let (changes, continuation) = AsyncStream<Bool>.makeStream()
+        var iterator = changes.makeAsyncIterator()
+        let face = FaceFeed(accepts: { _ in true }, onChange: { continuation.yield($0) })
+        try face.start(at: socket)
+        let figure = try Stage(socket)
+        #expect(await iterator.next() == true)
+        let room = try VideoBuffers.makePixelBuffer(from: VideoBuffers.makePool(width: 640, height: 360))
+        for index in 0..<40 {
+            face.read(room, at: Double(index) / 30)
+            usleep(5_000)
+        }
+        face.stop()
+        #expect(await iterator.next() == false)
+        #expect(figure.packet() == nil, "nobody was in the picture, so nothing was sent")
+    }
 }

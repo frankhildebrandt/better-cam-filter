@@ -38,6 +38,7 @@ private struct BetterCamMenu: View {
         Divider()
         Text(camera.isBusy ? "Kamera wird umgeschaltet …" : camera.isRunning ? "Kamera aktiv" : "Kamera aus")
         if camera.stageIsActive { Text("Auf der HyprAvatar-Bühne") }
+        if camera.faceIsActive { Text("Eine Figur in HyprAvatar macht dich nach") }
         if let error = camera.error { Text(error) }
         if camera.isRunning {
             Button("Kamera stoppen") { camera.stop() }

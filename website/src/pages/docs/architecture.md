@@ -12,6 +12,7 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   → FrameProcessor (Core Image, Vision-Vordergrundmaske + Schutzbereiche)
   ├─ verarbeitete SwiftUI-Vorschau (bis zu 15 FPS)
   ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
+  ├─ FaceFeed (Kopfhaltung, Augen, Lächeln als JSON-Zeilen) → Figur in HyprAvatar
   └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream
                                               → Video-Apps / Browser
 ```
@@ -44,6 +45,9 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   `stage.sock` im App-Group-Ordner, `StageAuthorization` prüft den verbundenen Prozess. Eine bestehende
   Verbindung zählt als Kamerabedarf. Ist ein Empfänger zu langsam, entfallen Bilder für ihn, ohne die
   virtuelle Kamera aufzuhalten.
+- **Shared/Face:** `FaceReader` misst mit Vision das größte Gesicht im Kamerabild, `FaceTracker` macht daraus ruhige
+  Werte relativ zur Haltung der ersten Sekunde, `FaceFeed` sendet sie über `face.sock`. Verbindung und Prüfung
+  des Empfängers teilt es sich mit `Shared/Stage`. Kommt ein Bild an, bevor das letzte gemessen ist, entfällt es.
 
 1080p/30 ist das Ausgabeformat, keine garantierte Verarbeitungsleistung. Vision und
 Kamerahardware bestimmen die effektive Bildrate; die Extension wiederholt bei kurzen

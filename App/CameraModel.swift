@@ -80,6 +80,8 @@ final class CameraModel: ObservableObject {
     private var sourceIsActive = false
     /// HyprAvatar shows its live figure.
     @Published private(set) var stageIsActive = false
+    /// A figure in HyprAvatar follows the face.
+    @Published private(set) var faceIsActive = false
     private var automaticStartSuppressed = false
     private var isShuttingDown = false
     private lazy var demand = VirtualCameraDemand { [weak self] active in
@@ -96,7 +98,15 @@ final class CameraModel: ObservableObject {
         }
     }
 
-    private lazy var engine = CaptureEngine(stage: stage) { [weak self] update in
+    private lazy var face: FaceFeed = FaceFeed(accepts: StageAuthorization().allows) { [weak self] active in
+        DispatchQueue.main.async {
+            guard let self else { return }
+            self.faceIsActive = active
+            self.demandChanged()
+        }
+    }
+
+    private lazy var engine = CaptureEngine(stage: stage, face: face) { [weak self] update in
         Task { @MainActor [weak self] in
             guard let self, self.isRunning else { return }
             self.preview = update.preview
@@ -131,8 +141,11 @@ final class CameraModel: ObservableObject {
 
     /// Without its app group, as in an unsigned build, BetterCam simply has no connection to the stage.
     private func startStage() {
-        guard let socket = CameraConfiguration.stageSocket else { return }
-        do { try stage.start(at: socket) }
+        guard let pictures = CameraConfiguration.stageSocket, let movements = CameraConfiguration.faceSocket else { return }
+        do {
+            try stage.start(at: pictures)
+            try face.start(at: movements)
+        }
         catch { self.error = "Die Verbindung zur HyprAvatar-Bühne ist nicht verfügbar: \(error.localizedDescription)" }
     }
 
@@ -183,8 +196,8 @@ final class CameraModel: ObservableObject {
         reconcileCapture()
     }
 
-    /// A video app uses the virtual camera or HyprAvatar shows its live figure.
-    private var isRequested: Bool { sourceIsActive || stageIsActive }
+    /// A video app uses the virtual camera, or HyprAvatar shows its live figure or follows the face.
+    private var isRequested: Bool { sourceIsActive || stageIsActive || faceIsActive }
 
     private var wantsCapture: Bool {
         !isShuttingDown && !selectedCameraID.isEmpty
@@ -292,6 +305,7 @@ final class CameraModel: ObservableObject {
         observations.removeAll()
         demand.stop()
         stage.stop()
+        face.stop()
         engine.shutdown()
     }
 }

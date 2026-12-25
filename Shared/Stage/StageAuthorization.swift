@@ -34,11 +34,16 @@ struct StageAuthorization: Sendable {
 }
 
 extension CameraConfiguration {
-    /// HyprAvatar belongs to the same app group and finds the socket there. Nil without a signing team.
-    static var stageSocket: URL? {
+    /// Offers the cut-out person.
+    static var stageSocket: URL? { sharedFile("stage.sock") }
+    /// Offers only the movements of the face.
+    static var faceSocket: URL? { sharedFile("face.sock") }
+
+    /// HyprAvatar belongs to the same app group and finds the sockets there. Nil without a signing team.
+    private static func sharedFile(_ name: String) -> URL? {
         guard let team = ProducerAuthorization().teamIdentifier else { return nil }
         return FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: "\(team).\(appGroup)")?
-            .appending(path: "stage.sock")
+            .appending(path: name)
     }
 }

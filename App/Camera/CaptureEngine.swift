@@ -28,6 +28,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var analysisNeedsReactionMask = false
     private let output = VirtualCameraOutput()
     private let stage: StageFeed
+    private let face: FaceFeed
     private var stageError: String?
     private var nextPreview: TimeInterval = 0
     private var visiblePreviews = Set<PreviewSource>()
@@ -44,8 +45,9 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
     var captureSession: AVCaptureSession { session }
 
-    init(stage: StageFeed, onUpdate: @escaping @Sendable (CaptureUpdate) -> Void) {
+    init(stage: StageFeed, face: FaceFeed, onUpdate: @escaping @Sendable (CaptureUpdate) -> Void) {
         self.stage = stage
+        self.face = face
         self.onUpdate = onUpdate
     }
 
@@ -196,8 +198,9 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     /// Runs on `analysisQueue`. A frame is dropped when another analyzed frame still waits for composition.
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard session.isRunning, let input = sampleBuffer.imageBuffer,
-              analysis.admit(at: ProcessInfo.processInfo.systemUptime),
-              let token = handoff.reserve() else { return }
+              analysis.admit(at: ProcessInfo.processInfo.systemUptime) else { return }
+        face.read(input, at: ProcessInfo.processInfo.systemUptime)
+        guard let token = handoff.reserve() else { return }
         let frame = analysis.analyze(input, at: CMClockGetTime(CMClockGetHostTimeClock()))
         queue.async {
             guard self.handoff.begin(token), self.session.isRunning else { return }
