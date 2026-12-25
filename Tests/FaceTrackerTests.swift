@@ -68,6 +68,16 @@ struct FaceTrackerTests {
         #expect(person.hold(3) { $0.eyes = 0.06 }.allSatisfy { $0.closed > 0.95 })
     }
 
+    /// The numbers are those of a real person who looked at the keyboard.
+    @Test func aLookDownIsNoBlinkButClosedEyesAre() throws {
+        var person = Person()
+        _ = person.hold(3)
+        let down = person.hold(7) { $0.pitch += 18; $0.eyes = 0.12 }.dropFirst(30)
+        #expect(down.allSatisfy { $0.closed < 0.3 })
+        #expect(try #require(person.hold(0.12) { $0.pitch += 18; $0.eyes = 0.05 }.last).closed > 0.9)
+        #expect(person.hold(1).dropFirst(30).allSatisfy { $0.closed < 0.05 })
+    }
+
     @Test func aSmileShowsAndARaisedHeadIsNone() throws {
         var person = Person()
         _ = person.hold(2)

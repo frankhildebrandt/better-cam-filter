@@ -20,6 +20,10 @@ struct FaceTracker {
     private static let memory = 5.0
     /// A raised head also lifts the corners of the mouth by this much per degree.
     private static let liftPerDegree = 0.003
+    /// A lowered head also lowers the lids by this share per degree, but never by more than half.
+    private static let droopPerDegree = 0.03
+    /// Lids that hang lower than this say nothing about how far the eyes usually open.
+    private static let raised = 0.75
 
     private var seen: [FaceMeasure] = []
     private var usual: FaceMeasure?
@@ -28,15 +32,20 @@ struct FaceTracker {
 
     /// Nil during the first moment.
     mutating func follow(_ measure: FaceMeasure, at time: Double) -> FaceMovement? {
-        eyes.append((time, measure.eyes))
-        eyes.removeAll { $0.time < time - Self.memory }
+        let turned = measure.pitch - (usual ?? measure).pitch
+        let lids = 1 - min(max(turned * Self.droopPerDegree, 0), 0.5)
+        if lids > Self.raised { remember(measure.eyes, at: time) }
         guard let usual = usual ?? introduce(measure) else { return nil }
-        let turned = measure.pitch - usual.pitch
         let lift = smile.follow(measure.smile - usual.smile - Self.liftPerDegree * turned, at: time)
         return FaceMovement(yaw: yaw.follow(measure.yaw - usual.yaw, at: time), pitch: pitch.follow(turned, at: time),
                             roll: roll.follow(measure.roll - usual.roll, at: time),
-                            closed: 1 - Self.rise(measure.eyes / openEyes, from: 0.4, to: 0.75),
+                            closed: 1 - Self.rise(measure.eyes / (openEyes * lids), from: 0.4, to: 0.75),
                             smile: Self.rise(lift, from: 0.012, to: 0.04))
+    }
+
+    private mutating func remember(_ openness: Double, at time: Double) {
+        eyes.append((time, openness))
+        eyes.removeAll { $0.time < time - Self.memory }
     }
 
     private mutating func introduce(_ measure: FaceMeasure) -> FaceMeasure? {
