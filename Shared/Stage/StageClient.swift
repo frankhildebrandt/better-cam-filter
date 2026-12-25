@@ -8,15 +8,13 @@ final class StageClient: @unchecked Sendable {
     /// Later frames are dropped before compression, so a slow stage never breaks the chain of delta frames.
     private static let limit = 2
 
-    let identity: UUID
     private let connection: StageConnection
     private let encoder: StageEncoder
     private let queue: DispatchQueue
     private let waiting = OSAllocatedUnfairLock(initialState: 0)
     private var setup: Data?
 
-    init(_ connection: StageConnection, identity: UUID, queue: DispatchQueue) throws {
-        self.identity = identity
+    init(_ connection: StageConnection, queue: DispatchQueue) throws {
         self.connection = connection
         self.queue = queue
         encoder = try StageEncoder()
@@ -50,6 +48,4 @@ final class StageClient: @unchecked Sendable {
         }
         connection.write(StagePacket.frame(frame.data, isKey: frame.isKey).encoded)
     }
-
-    func close() { connection.close() }
 }
