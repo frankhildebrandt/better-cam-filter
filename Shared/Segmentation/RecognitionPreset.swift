@@ -1,36 +1,37 @@
 enum RecognitionPreset: CaseIterable, Identifiable {
-    case fineCables, balancedMicrophone, videoCall, freestandingMicrophone
+    case wholeSetup, fineCables, balancedMicrophone, videoCall
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .wholeSetup: "Person & Mikrofonaufbau"
         case .fineCables: "Mikrofon · Feine Kabel"
         case .balancedMicrophone: "Mikrofon · Ausgewogen"
         case .videoCall: "Videocall · Standard"
-        case .freestandingMicrophone: "Freistehendes Mikrofon"
         }
     }
 
     var hint: String {
         switch self {
+        case .wholeSetup: "Behält dich mit Mikrofon, Arm und Kabel als Ganzes und entfernt den Stuhl meist. Auffällige Gegenstände im Vordergrund können sichtbar bleiben."
         case .fineCables: "Für dünne Kabel, Stecker und schmale Streben am Mikrofonarm. Die Zubehör-Erkennung nutzt bis zu 1024 Pixel Breite."
         case .balancedMicrophone: "Für Mikrofon und Arm bei regelmäßigen Videoanrufen. 768 Pixel bieten einen Mittelweg zwischen Kabeldetails und Rechenzeit."
         case .videoCall: "Für breite Mikrofonarme und knappere Rechenzeit. Die Zubehör-Erkennung nutzt bis zu 512 Pixel Breite."
-        case .freestandingMicrophone: "Erkennt zusätzlich auffällige Objekte abseits der Person. Dabei können auch Gegenstände im Zimmer sichtbar bleiben."
         }
     }
 
-    private var provider: SegmentationProvider { self == .freestandingMicrophone ? .appleObjects : .apple }
-    private var mask: CustomMaskSettings { self == .freestandingMicrophone ? .microphoneSetup : .original }
+    private var provider: SegmentationProvider { self == .wholeSetup ? .appleObjects : .apple }
+    private var mask: CustomMaskSettings { self == .wholeSetup ? .objectCutout : .original }
 
     private var recognition: AppleRecognitionSettings {
         let detail: AccessoryDetail = switch self {
-        case .fineCables, .freestandingMicrophone: .veryFine
+        case .fineCables: .veryFine
         case .balancedMicrophone: .fine
-        case .videoCall: .standard
+        case .videoCall, .wholeSetup: .standard
         }
-        return AppleRecognitionSettings(quality: .accurate, analysisWidth: 768, accessoryDetail: detail)
+        return AppleRecognitionSettings(quality: .accurate, analysisWidth: self == .wholeSetup ? 1920 : 768,
+                                        accessoryDetail: detail)
     }
 
     func applying(to configuration: SegmentationConfiguration) -> SegmentationConfiguration {

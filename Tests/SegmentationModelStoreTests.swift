@@ -14,7 +14,7 @@ struct SegmentationModelStoreTests {
         let store = try temporaryStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }
         var config = SegmentationConfiguration(provider: .appleObjects)
-        #expect(config.maskSettings == .microphoneSetup)
+        #expect(config.maskSettings == .objectCutout)
         config.maskSettings = .detailed
         try store.save(config)
         var restored = try store.load()

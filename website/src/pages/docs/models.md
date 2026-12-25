@@ -68,26 +68,32 @@ Unter **Bilderkennung → Modell** stehen
 und virtuelle Kamera und bleibt nach einem Neustart erhalten.
 
 Unter **Einstellungen → Bilderkennung → Aufnahme-Preset** lassen sich Modell,
-Maske und Zubehör-Erkennung gemeinsam wählen. Für ein Mikrofon am Arm mit
-dünnem Anschlusskabel empfiehlt sich **Mikrofon · Feine Kabel**.
+Maske und Zubehör-Erkennung gemeinsam wählen. Für ein Mikrofon am Arm vor dem
+Oberkörper empfiehlt sich **Person & Mikrofonaufbau**.
 
 | Aufnahme-Preset | Modell | Zubehörbreite | Geeignet für |
 | --- | --- | --- | --- |
+| Person & Mikrofonaufbau | Apple Vision · Vordergrundobjekte | – | Person mit Mikrofon, Arm und Kabel als zusammenhängender Vordergrund, meist ohne Stuhl |
 | Mikrofon · Feine Kabel | Apple Vision | 1024 Pixel | Dünne Kabel, feine Streben und reflektierende Stecker |
 | Mikrofon · Ausgewogen | Apple Vision | 768 Pixel | Mikrofon und Arm, wenn die höchste Detailstufe die Bildrate zu stark senkt |
 | Videocall · Standard | Apple Vision | 512 Pixel | Breite Arme und geringeren Rechenaufwand |
-| Freistehendes Mikrofon | Apple Vision · Vordergrundobjekte | 1024 Pixel | Ein Mikrofon abseits der Person, mit zusätzlicher Personen- und Zubehörerkennung |
 
 Die drei Presets für Apple Vision verwenden die präzise Personenmaske und ergänzen
-das Zubehör separat. Einzelne Einstellungen lassen sich anschließend anpassen.
+das Zubehör separat. **Person & Mikrofonaufbau** verwendet die Vordergrundmaske bei
+1920 Pixeln Analysebreite ohne Ergänzungen und schneidet nur ihren weichen Rand enger.
+In einer 32 Sekunden langen Schreibtischaufnahme (961 Bilder, 1080p, Apple M5 Pro)
+brauchte diese Maske im Median 14 ms pro Bild. **Mikrofon · Feine Kabel** lag mit
+derselben Aufnahme bei 53 ms und ließ Löcher am Mikrofonstecker. Das ist eine einzelne
+Szene und keine Zusage für andere Räume. Einzelne Einstellungen lassen sich anschließend anpassen.
 Passt die Kombination zu keinem Preset, zeigt die App **Benutzerdefiniert**.
 Die Auswahl wird für den nächsten Start gespeichert.
 
 Für freistehende Gegenstände steht auch **Apple Vision · Vordergrundobjekte** direkt auf
 dem Mac zur Verfügung. Es übernimmt die auffälligen Objekte jedes Bildes. Dazu können
-auch Gegenstände im Zimmer gehören. Seine Vorgabe **Mikrofon, Arm & Kabel** ergänzt die
-Objektmaske mit der Personen- und Zubehörerkennung. Das kostet einen zweiten
-Vision-Durchlauf. **Nur stabilisieren** zeigt die zeitlich gestützte Objektmaske allein.
+auch Gegenstände im Zimmer gehören. Voreingestellt ist **Scharfe Objektkante**:
+Die Objektmaske bleibt unverändert, nur ihr weicher Rand wird enger. **Mikrofon, Arm & Kabel**
+ergänzt sie mit der Personen- und Zubehörerkennung, falls Teile fehlen. Das kostet einen
+zweiten Vision-Durchlauf und kann Stuhlreste zurückbringen. **Nur stabilisieren** zeigt die zeitlich gestützte Objektmaske allein.
 
 **U²-NetP** ist die
 empfohlene kleine Alternative für einen ersten Live-Versuch; **U²-Net** ist die größere

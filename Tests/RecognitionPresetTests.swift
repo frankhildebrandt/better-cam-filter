@@ -16,16 +16,16 @@ struct RecognitionPresetTests {
 
         let selected = preset.applying(to: custom)
         #expect(selected.appleSettings.quality == .accurate)
-        #expect(selected.appleSettings.analysisWidth == 768)
+        #expect(selected.appleSettings.analysisWidth == (preset == .wholeSetup ? 1920 : 768))
         let expectedDetail: AccessoryDetail = switch preset {
-        case .videoCall: .standard
+        case .videoCall, .wholeSetup: .standard
         case .balancedMicrophone: .fine
-        case .fineCables, .freestandingMicrophone: .veryFine
+        case .fineCables: .veryFine
         }
         #expect(selected.appleSettings.accessoryDetail == expectedDetail)
-        if preset == .freestandingMicrophone {
+        if preset == .wholeSetup {
             #expect(selected.provider == .appleObjects)
-            #expect(selected.maskSettings == .microphoneSetup)
+            #expect(selected.maskSettings == .objectCutout)
             #expect(selected.appleAccessories == custom.appleAccessories)
         } else {
             #expect(selected.provider == .apple)
@@ -40,6 +40,14 @@ struct RecognitionPresetTests {
         #expect(restored.customModelURL == url)
         #expect(restored.maskSettings == custom.maskSettings)
         #expect(restored.inferenceSettings == custom.inferenceSettings)
+    }
+
+    /// Person, accessory and temporal additions punched holes and left ghosts in an already complete object mask.
+    @Test func wholeSetupUsesTheObjectMaskWithoutAdditions() {
+        let mask = RecognitionPreset.wholeSetup.applying(to: .init()).maskSettings
+        #expect(mask.enabled)
+        #expect(!mask.personSupport && !mask.accessorySupport)
+        #expect(mask.temporalStrength == 0)
     }
 
     @Test func pickerTracksManualChangesAndRecognizesMatchingValuesAgain() {
