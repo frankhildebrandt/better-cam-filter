@@ -24,7 +24,10 @@ final class FrameProcessor {
         }
     }
     var keepMask: CIImage?
-    private(set) var previewMask: CIImage?
+    /// The HyprAvatar stage needs a mask for every frame, also without a replacement background.
+    var stageEnabled = false
+    /// The refined mask of the last frame, if one was needed and available.
+    private(set) var personMask: CIImage?
     /// Whether the last frame played a rear reaction, which the analysis stage must segment for.
     private(set) var reactionsNeedMask = false
     var gestureConfiguration: GestureConfiguration {
@@ -37,7 +40,7 @@ final class FrameProcessor {
 
     func resetSegmentation() {
         refiner.reset()
-        previewMask = nil
+        personMask = nil
     }
 
     func resetGestures() {
@@ -53,7 +56,7 @@ final class FrameProcessor {
     /// Compose one analyzed frame. Returns nil for a frame analyzed before the analysis stage learned
     /// about a replacement background, so the real room is never sent. A rear reaction that starts
     /// before its mask arrives is simply drawn a frame or two later.
-    func process(_ frame: AnalyzedFrame, keepPreviewMask: Bool) throws -> CMSampleBuffer? {
+    func process(_ frame: AnalyzedFrame) throws -> CMSampleBuffer? {
         let size = CGSize(width: CVPixelBufferGetWidth(frame.input), height: CVPixelBufferGetHeight(frame.input))
         if size != inputSize {
             resetSegmentation()
@@ -66,9 +69,8 @@ final class FrameProcessor {
         let reactions = gestureReactions.frame(for: foreground, at: frame.time.seconds)
         reactionsNeedMask = reactions.background != nil
         var outputImage = foreground
-        var personMask: CIImage?
         reactionMaskError = nil
-        previewMask = nil
+        personMask = nil
         if let background {
             do {
                 personMask = try mask(for: frame)
@@ -77,15 +79,14 @@ final class FrameProcessor {
                 throw error
             }
             guard let personMask else { return nil }
-            previewMask = keepPreviewMask ? personMask : nil
             outputImage = FrameComposition.replaceBackground(foreground: foreground, background: background,
                                                              mask: personMask, backgroundReaction: reactions.background)
         }
-        if reactions.background != nil, personMask == nil {
+        if stageEnabled || reactions.background != nil, personMask == nil {
             do { personMask = try mask(for: frame) }
             catch {
-                // Optional reaction masking must not interrupt an otherwise healthy camera stream.
-                reactionMaskError = "Reaction-Hintergrund konnte nicht freigestellt werden: \(error.localizedDescription)"
+                // Optional masking for a reaction or the stage must not interrupt an otherwise healthy camera stream.
+                reactionMaskError = "Person konnte nicht freigestellt werden: \(error.localizedDescription)"
                 resetSegmentation()
             }
         }

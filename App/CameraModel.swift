@@ -78,16 +78,25 @@ final class CameraModel: ObservableObject {
     private var observations = Set<AnyCancellable>()
     private var previewSource: PreviewSource?
     private var sourceIsActive = false
+    /// HyprAvatar shows its live figure.
+    @Published private(set) var stageIsActive = false
     private var automaticStartSuppressed = false
     private var isShuttingDown = false
     private lazy var demand = VirtualCameraDemand { [weak self] active in
         guard let self else { return }
         self.sourceIsActive = active
-        if !active { self.automaticStartSuppressed = false }
-        self.reconcileCapture()
+        self.demandChanged()
+    }
+    private lazy var stage: StageFeed = StageFeed(accepts: StageAuthorization().allows) { [weak self] active in
+        DispatchQueue.main.async {
+            guard let self else { return }
+            self.stageIsActive = active
+            self.engine.setStageEnabled(active)
+            self.demandChanged()
+        }
     }
 
-    private lazy var engine = CaptureEngine { [weak self] update in
+    private lazy var engine = CaptureEngine(stage: stage) { [weak self] update in
         Task { @MainActor [weak self] in
             guard let self, self.isRunning else { return }
             self.preview = update.preview
@@ -117,6 +126,20 @@ final class CameraModel: ObservableObject {
             }
             .store(in: &observations)
         demand.start()
+        startStage()
+    }
+
+    /// Without its app group, as in an unsigned build, BetterCam simply has no connection to the stage.
+    private func startStage() {
+        guard let socket = CameraConfiguration.stageSocket else { return }
+        do { try stage.start(at: socket) }
+        catch { self.error = "Die Verbindung zur HyprAvatar-Bühne ist nicht verfügbar: \(error.localizedDescription)" }
+    }
+
+    /// Another app has started or stopped to use the picture.
+    private func demandChanged() {
+        if !isRequested { automaticStartSuppressed = false }
+        reconcileCapture()
     }
 
     func refreshCameras() {
@@ -155,14 +178,17 @@ final class CameraModel: ObservableObject {
 
     func stop() {
         previewSource = nil
-        // A manual stop applies until the current use of the virtual camera ends.
-        automaticStartSuppressed = sourceIsActive
+        // A manual stop applies until the current use by other apps ends.
+        automaticStartSuppressed = isRequested
         reconcileCapture()
     }
 
+    /// A video app uses the virtual camera or HyprAvatar shows its live figure.
+    private var isRequested: Bool { sourceIsActive || stageIsActive }
+
     private var wantsCapture: Bool {
         !isShuttingDown && !selectedCameraID.isEmpty
-            && (previewSource != nil || (sourceIsActive && !automaticStartSuppressed))
+            && (previewSource != nil || (isRequested && !automaticStartSuppressed))
     }
 
     private func reconcileCapture() {
@@ -265,6 +291,7 @@ final class CameraModel: ObservableObject {
         isShuttingDown = true
         observations.removeAll()
         demand.stop()
+        stage.stop()
         engine.shutdown()
     }
 }

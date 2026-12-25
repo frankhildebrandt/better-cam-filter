@@ -27,6 +27,8 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let processor = FrameProcessor()
     private var analysisNeedsReactionMask = false
     private let output = VirtualCameraOutput()
+    private let stage: StageFeed
+    private var stageError: String?
     private var nextPreview: TimeInterval = 0
     private var visiblePreviews = Set<PreviewSource>()
     private var previewOriginal = false
@@ -42,7 +44,8 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
     var captureSession: AVCaptureSession { session }
 
-    init(onUpdate: @escaping @Sendable (CaptureUpdate) -> Void) {
+    init(stage: StageFeed, onUpdate: @escaping @Sendable (CaptureUpdate) -> Void) {
+        self.stage = stage
         self.onUpdate = onUpdate
     }
 
@@ -80,6 +83,12 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     func setBackground(_ image: CGImage?) {
         queue.async { self.processor.background = image.map { CIImage(cgImage: $0) } }
         analysisQueue.async { self.analysis.backgroundEnabled = image != nil }
+    }
+
+    /// Cut the person out for the HyprAvatar stage, whether or not a replacement background is active.
+    func setStageEnabled(_ enabled: Bool) {
+        queue.async { self.processor.stageEnabled = enabled }
+        analysisQueue.async { self.analysis.stageEnabled = enabled }
     }
 
     func setSegmentationConfiguration(_ configuration: SegmentationConfiguration) {
@@ -134,6 +143,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         processedFrames = 0
         framesPerSecond = 0
         outputError = nil
+        stageError = nil
     }
 
     private func configure(deviceID: String) throws {
@@ -209,8 +219,8 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let now = ProcessInfo.processInfo.systemUptime
         defer { reportReactionMaskNeed() }
         do {
-            let needsMask = visiblePreviews.contains(.mainWindow) && previewMask && !previewOriginal && now >= nextPreview
-            guard let processed = try processor.process(frame, keepPreviewMask: needsMask) else { return }
+            guard let processed = try processor.process(frame) else { return }
+            sendToStage(frame)
             processedFrames += 1
             let elapsed = ProcessInfo.processInfo.systemUptime - statisticsStarted
             if elapsed >= 1 {
@@ -231,12 +241,12 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             nextPreview = now + (visiblePreviews.isEmpty ? 1 : 1.0 / 15.0)
             let alternate = previewOriginal && visiblePreviews.contains(.mainWindow)
                 ? frame.foreground
-                : processor.previewMask
+                : visiblePreviews.contains(.mainWindow) && previewMask ? processor.personMask : nil
             let previews = Self.renderPreviews(for: visiblePreviews, alternate: alternate, output: CIImage(cvPixelBuffer: buffer)) {
                 let preview = FrameComposition.preview($0.cropped(to: outputConfiguration.bounds), maxWidth: Self.previewMaxWidth)
                 return processor.context.createCGImage(preview, from: preview.extent)
             }
-            onUpdate(CaptureUpdate(preview: previews.main, outputPreview: previews.gestures, outputConnected: connected, error: outputError,
+            onUpdate(CaptureUpdate(preview: previews.main, outputPreview: previews.gestures, outputConnected: connected, error: outputError ?? stageError,
                                    inputResolution: "\(CVPixelBufferGetWidth(input)) × \(CVPixelBufferGetHeight(input))",
                                    framesPerSecond: framesPerSecond, detectedGesture: processor.detectedGesture,
                                    gestureError: processor.gestureError))
@@ -246,6 +256,17 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             onUpdate(CaptureUpdate(preview: nil, outputPreview: nil, outputConnected: false, error: error.localizedDescription,
                                    inputResolution: "\(CVPixelBufferGetWidth(input)) × \(CVPixelBufferGetHeight(input))",
                                    framesPerSecond: 0, detectedGesture: nil, gestureError: processor.gestureError))
+        }
+    }
+
+    /// A frame without a mask is skipped, because it would show the real room. The stage never interrupts the camera.
+    private func sendToStage(_ frame: AnalyzedFrame) {
+        guard processor.stageEnabled, let mask = processor.personMask else { return }
+        do {
+            try stage.send(frame.foreground, mask: mask, at: frame.time, using: processor.context)
+            stageError = nil
+        } catch {
+            stageError = "HyprAvatar-Bühne: \(error.localizedDescription)"
         }
     }
 
