@@ -11,6 +11,7 @@ generated: true
 AVCaptureDevice → AVCaptureVideoDataOutput
   → FrameProcessor (Core Image, Vision-Vordergrundmaske + Schutzbereiche)
   ├─ verarbeitete SwiftUI-Vorschau (bis zu 15 FPS)
+  ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
   └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream
                                               → Video-Apps / Browser
 ```
@@ -38,6 +39,11 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   und explizite Schutzbereiche bleiben davon unabhängig.
   Weitere Filter werden vor dem Rendern in `FrameProcessor` ergänzt und gelten
   damit gleichzeitig für Vorschau und virtuelle Kamera.
+- **Shared/Stage:** Bild für die HyprAvatar-Bühne mit 1920 × 2160 Pixeln, oben die Farben,
+  unten die Maske. VideoToolbox komprimiert es mit niedriger Latenz. `StageListener` öffnet
+  `stage.sock` im App-Group-Ordner, `StageAuthorization` prüft den verbundenen Prozess. Eine bestehende
+  Verbindung zählt als Kamerabedarf. Ist ein Empfänger zu langsam, entfallen Bilder für ihn, ohne die
+  virtuelle Kamera aufzuhalten.
 
 1080p/30 ist das Ausgabeformat, keine garantierte Verarbeitungsleistung. Vision und
 Kamerahardware bestimmen die effektive Bildrate; die Extension wiederholt bei kurzen

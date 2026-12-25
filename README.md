@@ -210,6 +210,22 @@ Ausgabe** die mitgelieferte Kameraerweiterung erneut aktivieren.
 **Importieren …** speichert einen Hintergrund in der Mediathek und aktiviert den Filter.
 Der Schalter stellt auf das unveränderte Kamerabild zurück. Der aktive Hintergrund wird pro Sitzung gesetzt.
 
+### HyprAvatar-Bühne
+
+[HyprAvatar](https://github.com/frankhildebrandt/hyprmac/blob/main/Docs/HyprAvatar.md) kann dich live auf
+seiner Bühne zeigen. BetterCam liefert dafür dein Kamerabild und die Personenmaske, ein ausgewählter
+Hintergrund ist nicht nötig. In HyprAvatar **Figur → Aussehen → Live-Kamera** wählen.
+BetterCam muss laufen und eine Kamera ausgewählt haben, startet die Webcam dann selbst
+und gibt sie wieder frei, wenn die Figur die Bühne verlässt. Solange die Bühne verbunden ist, steht im Menü der
+Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die Bühne.
+
+- Übertragen werden die Farben des ganzen Kamerabilds und die Maske. Das Zimmer blendet erst HyprAvatar aus.
+- Die Bilder verlassen den Mac nicht. BetterCam gibt sie nur an ein HyprAvatar mit gültiger Signatur
+  und Hardened Runtime aus demselben Developer-Team.
+- Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
+- Videokonferenzen bekommen die Bühne über die Fensterfreigabe von HyprAvatar. Die virtuelle Kamera
+  **BetterCam** zeigt weiterhin das normale Bild.
+
 ## Hintergründe mit Codex erzeugen
 
 Voraussetzung ist eine aktuelle Codex CLI auf **demselben Mac** mit angemeldetem
@@ -556,6 +572,7 @@ diesem Update erneut aktivieren, damit sie die zusätzlichen Formate bereitstell
 AVCaptureDevice → AVCaptureVideoDataOutput
   → FrameProcessor (Core Image, Vision-Vordergrundmaske + Schutzbereiche)
   ├─ verarbeitete SwiftUI-Vorschau (bis zu 15 FPS)
+  ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
   └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream
                                               → Video-Apps / Browser
 ```
@@ -583,6 +600,11 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   und explizite Schutzbereiche bleiben davon unabhängig.
   Weitere Filter werden vor dem Rendern in `FrameProcessor` ergänzt und gelten
   damit gleichzeitig für Vorschau und virtuelle Kamera.
+- **Shared/Stage:** Bild für die HyprAvatar-Bühne mit 1920 × 2160 Pixeln, oben die Farben,
+  unten die Maske. VideoToolbox komprimiert es mit niedriger Latenz. `StageListener` öffnet
+  `stage.sock` im App-Group-Ordner, `StageAuthorization` prüft den verbundenen Prozess. Eine bestehende
+  Verbindung zählt als Kamerabedarf. Ist ein Empfänger zu langsam, entfallen Bilder für ihn, ohne die
+  virtuelle Kamera aufzuhalten.
 
 1080p/30 ist das Ausgabeformat, keine garantierte Verarbeitungsleistung. Vision und
 Kamerahardware bestimmen die effektive Bildrate; die Extension wiederholt bei kurzen

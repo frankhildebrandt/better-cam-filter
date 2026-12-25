@@ -156,3 +156,19 @@ Ausgabe** die mitgelieferte Kameraerweiterung erneut aktivieren.
 
 **Importieren …** speichert einen Hintergrund in der Mediathek und aktiviert den Filter.
 Der Schalter stellt auf das unveränderte Kamerabild zurück. Der aktive Hintergrund wird pro Sitzung gesetzt.
+
+### HyprAvatar-Bühne
+
+[HyprAvatar](https://github.com/frankhildebrandt/hyprmac/blob/main/Docs/HyprAvatar.md) kann dich live auf
+seiner Bühne zeigen. BetterCam liefert dafür dein Kamerabild und die Personenmaske, ein ausgewählter
+Hintergrund ist nicht nötig. In HyprAvatar **Figur → Aussehen → Live-Kamera** wählen.
+BetterCam muss laufen und eine Kamera ausgewählt haben, startet die Webcam dann selbst
+und gibt sie wieder frei, wenn die Figur die Bühne verlässt. Solange die Bühne verbunden ist, steht im Menü der
+Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die Bühne.
+
+- Übertragen werden die Farben des ganzen Kamerabilds und die Maske. Das Zimmer blendet erst HyprAvatar aus.
+- Die Bilder verlassen den Mac nicht. BetterCam gibt sie nur an ein HyprAvatar mit gültiger Signatur
+  und Hardened Runtime aus demselben Developer-Team.
+- Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
+- Videokonferenzen bekommen die Bühne über die Fensterfreigabe von HyprAvatar. Die virtuelle Kamera
+  **BetterCam** zeigt weiterhin das normale Bild.
