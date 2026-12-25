@@ -11,7 +11,7 @@ private final class Stage {
 
     init(_ socket: URL) throws {
         descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
-        var patience = timeval(tv_sec: 5, tv_usec: 0)
+        var patience = timeval(tv_sec: 20, tv_usec: 0)
         setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout.size(ofValue: patience)))
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
@@ -56,13 +56,11 @@ private final class Stage {
         return (feed, changes.makeAsyncIterator())
     }
 
-    private func send(_ count: Int, to feed: StageFeed) throws {
+    /// Send the red picture with this number.
+    private func send(_ index: Int, to feed: StageFeed) throws {
         let picture = CIImage(color: .red).cropped(to: StagePicture.half)
         let mask = CIImage(color: .white).cropped(to: StagePicture.half)
-        for index in 0..<count {
-            try feed.send(picture, mask: mask, at: CMTime(value: Int64(index), timescale: 30), using: context)
-            usleep(33_000)
-        }
+        try feed.send(picture, mask: mask, at: CMTime(value: Int64(index), timescale: 30), using: context)
     }
 
     @Test func aStageReceivesTheSetupThenAKeyFrameThenChanges() async throws {
@@ -70,8 +68,11 @@ private final class Stage {
         defer { feed.stop() }
         let stage = try Stage(socket)
         #expect(await changes.next() == true)
-        try send(4, to: feed)
-        let packets = try (0..<4).map { _ in try #require(stage.packet()) }
+        // The feed skips frames while two are on their way, so a slow encoder needs one at a time.
+        let packets = try [2, 1, 1].enumerated().flatMap { index, count in
+            try send(index, to: feed)
+            return try (0..<count).map { _ in try #require(stage.packet()) }
+        }
         #expect(packets.map(\.kind) == [2, 1, 0, 0])
         #expect(packets[0].payload.first == 1) // The version of an avcC record.
         #expect(packets.allSatisfy { !$0.payload.isEmpty })
@@ -95,7 +96,7 @@ private final class Stage {
         let second = try Stage(socket)
         #expect(await changes.next() == true)
         #expect(first.packet() == nil)
-        try send(1, to: feed)
+        try send(0, to: feed)
         #expect(second.packet()?.kind == 2)
         #expect(second.packet()?.kind == 1)
     }
