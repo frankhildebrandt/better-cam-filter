@@ -1,10 +1,19 @@
 import Foundation
 
-/// One message to the HyprAvatar stage. The length of the payload comes first in network byte order, then the kind.
+/// One message to or from the HyprAvatar stage. The length of the payload comes first in network byte order, then the kind.
 enum StagePacket: Equatable {
     /// The decoder setup (avcC) of all following frames.
     case setup(Data)
     case frame(Data, isKey: Bool)
+
+    init?(kind: UInt8, payload: Data) {
+        switch kind {
+        case 0: self = .frame(payload, isKey: false)
+        case 1: self = .frame(payload, isKey: true)
+        case 2: self = .setup(payload)
+        default: return nil
+        }
+    }
 
     private var kind: UInt8 {
         switch self {

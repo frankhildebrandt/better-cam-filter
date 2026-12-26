@@ -36,6 +36,8 @@ struct StageAuthorization: Sendable {
 extension CameraConfiguration {
     /// Offers the cut-out person.
     static var stageSocket: URL? { sharedFile("stage.sock") }
+    /// Receives the whole stage as the picture of the virtual camera.
+    static var stageOutputSocket: URL? { sharedFile("output.sock") }
     /// Offers only the movements of the face.
     static var faceSocket: URL? { sharedFile("face.sock") }
 

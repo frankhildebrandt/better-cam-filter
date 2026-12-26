@@ -6,17 +6,19 @@ final class StageConnection {
     private let descriptor: Int32
     private let reader: DispatchSourceRead
 
-    /// `onEnd` runs once on `queue` after the stage has gone or `close()` was called.
-    init(_ descriptor: Int32, queue: DispatchQueue, onEnd: @escaping @Sendable () -> Void) {
+    /// `onData` receives on `queue` what the stage sends, and false ends the connection. Without it the stage may
+    /// only listen. `onEnd` runs once on `queue` after the stage has gone or `close()` was called.
+    init(_ descriptor: Int32, queue: DispatchQueue, onData: (@Sendable (Data) -> Bool)? = nil,
+         onEnd: @escaping @Sendable () -> Void) {
         self.descriptor = descriptor
         var enabled: Int32 = 1
         setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout.size(ofValue: enabled)))
         reader = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
         reader.setEventHandler { [reader] in
-            // The stage never sends anything, so readable data can only be its end or a mistake.
-            var byte: UInt8 = 0
-            let count = Darwin.recv(descriptor, &byte, 1, MSG_DONTWAIT)
-            if count >= 0 || (errno != EINTR && errno != EAGAIN) { reader.cancel() }
+            var data = Data(count: onData == nil ? 1 : 1 << 18)
+            let count = data.withUnsafeMutableBytes { Darwin.recv(descriptor, $0.baseAddress, $0.count, MSG_DONTWAIT) }
+            if count < 0, errno == EINTR || errno == EAGAIN { return }
+            guard count > 0, let onData, onData(data.prefix(count)) else { return reader.cancel() }
         }
         reader.setCancelHandler {
             Darwin.close(descriptor)
