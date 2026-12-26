@@ -236,6 +236,7 @@ struct ConfigurationView: View {
                 Button("Virtuelle Kamera aktivieren") { extensionManager.activate() }
                     .disabled(extensionManager.isBusy)
                 if extensionManager.isBusy { ProgressView().controlSize(.small) }
+                if extensionManager.needsRelaunch { Button("BetterCam neu starten") { extensionManager.relaunch() } }
             }
             Text("Wähle anschließend „BetterCam“ als Kamera in deiner Video-App. Bei einem Formatwechsel muss die Video-App die Kamera gegebenenfalls neu öffnen.")
                 .font(.caption).foregroundStyle(.secondary)

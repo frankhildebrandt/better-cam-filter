@@ -105,5 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         camera.shutdown()
         backgrounds.shutdown()
+        extensionManager.openAgainIfNeeded()
     }
 }
