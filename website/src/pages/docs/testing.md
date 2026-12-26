@@ -99,6 +99,8 @@ Verwende für Löschtests ausschließlich entbehrliche Testkopien.
    Rückkehr mit und ohne Hintergrund. Prüfe beide Vorschauen und den virtuellen
    Ausgang auch während des Markierens. Bei verbundenem HyprAvatar müssen die
    Live-Figur verschwinden und neue Gesichtsbewegungen ausbleiben.
+   Schalte in einem Videogespräch **HyprAvatar-Bühne als Kamera** ein und schließe danach das Fenster von HyprAvatar.
+   Die Video-App muss erst die Bühne und dann das Abwesenheitsbild zeigen, nie dein Kamerabild.
 7. **Energiesparen.** Vergleiche bei gleichem Ausgabeformat die Verarbeitungsrate
    und die Stufe mit und ohne macOS-Stromsparmodus. Kontrolliere nach Entlastung
    die Rückkehr zur vollen Qualität und die unveränderten Modellvorgaben.

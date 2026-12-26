@@ -42,6 +42,7 @@ private struct BetterCamMenu: View {
         if !scenes.scenes.isEmpty {
             Menu("Szenen") { SceneMenuItems(model: scenes) }
         }
+        StageToggle(camera: camera)
         if let message = scenes.error { Text(message) }
         Divider()
         Text(camera.isBusy ? "Kamera wird umgeschaltet …" : camera.isRunning ? "Kamera aktiv" : "Kamera aus")
@@ -49,7 +50,8 @@ private struct BetterCamMenu: View {
         if camera.isRunning, camera.quality != .full { Text(camera.quality.title) }
         if camera.stageIsActive { Text("Auf der HyprAvatar-Bühne") }
         if camera.faceIsActive { Text("Eine Figur in HyprAvatar macht dich nach") }
-        if let error = camera.error ?? camera.stageError { Text(error) }
+        if let status = camera.stageCameraStatus { Text(status) }
+        if let error = camera.error ?? camera.stageCameraError ?? camera.stageError { Text(error) }
         if camera.isRunning {
             Button("Kamera stoppen") { camera.stop() }
                 .disabled(camera.isBusy)
@@ -103,5 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         camera.shutdown()
         backgrounds.shutdown()
+        extensionManager.openAgainIfNeeded()
     }
 }

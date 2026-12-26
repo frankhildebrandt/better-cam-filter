@@ -18,7 +18,7 @@ def main():
     sources.append(root / "Tests" / "CustomModelFixture.swift")
     sources += [root / "Tools" / name for name in (
         "VerifyCameraSettings.swift", "VerifyBackgroundSettings.swift", "VerifyCameraScenes.swift",
-        "VerifyCapturePolicies.swift", "VerifyModelManagement.swift",
+        "VerifyCapturePolicies.swift", "VerifyModelManagement.swift", "VerifyStageCamera.swift",
     )]
     subprocess.run(
         ["xcrun", "swiftc", "-O", "-whole-module-optimization", "-swift-version", "6", "-parse-as-library",

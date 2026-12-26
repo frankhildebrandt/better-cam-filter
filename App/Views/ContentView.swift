@@ -53,6 +53,7 @@ struct ContentView: View {
                         Text(camera.isRunning && camera.privacy.coversCamera ? camera.privacy.title :
                             camera.rehearsingGestures ? "Gestentest läuft nur in den Einstellungen." :
                             camera.isEditingKeepMask || (camera.previewMask && camera.backgroundEnabled)
+                            || camera.showsStage
                             ? "Diese Ansicht ist nur in BetterCam sichtbar." : "So wird dein Bild an andere Apps weitergegeben.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
@@ -136,17 +137,28 @@ struct ContentView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(camera.isBusy || camera.selectedCameraID.isEmpty)
+            StageToggle(camera: camera).toggleStyle(.switch).controlSize(.small)
         }
+    }
+
+    private var hasOutput: Bool { camera.outputConnected || camera.stageCameraConnected }
+
+    private var outputMessage: String {
+        if camera.showsStage {
+            return camera.stageCameraError ?? camera.stageCameraStatus
+                ?? "„BetterCam“ zeigt in Video-Apps die HyprAvatar-Bühne, nicht diese Vorschau."
+        }
+        return camera.outputConnected
+            ? "Verbunden. Wähle „BetterCam“ in deiner Video-App."
+            : "Für andere Apps die virtuelle Kamera unter Einstellungen → Ausgabe aktivieren."
     }
 
     private var outputStatus: some View {
         Label {
-            Text(camera.outputConnected
-                 ? "Verbunden. Wähle „BetterCam“ in deiner Video-App."
-                 : "Für andere Apps die virtuelle Kamera unter Einstellungen → Ausgabe aktivieren.")
+            Text(outputMessage)
         } icon: {
-            Image(systemName: camera.outputConnected ? "checkmark.circle.fill" : "info.circle")
-                .foregroundStyle(camera.outputConnected ? .green : .secondary)
+            Image(systemName: hasOutput ? "checkmark.circle.fill" : "info.circle")
+                .foregroundStyle(hasOutput ? .green : .secondary)
         }
         .font(.callout).padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))

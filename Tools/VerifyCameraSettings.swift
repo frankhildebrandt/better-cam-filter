@@ -17,6 +17,8 @@ enum VerifyCameraSettings {
         print("A stored Core ML model activates after validation. A damaged copy preserves the current selection.")
         try verifyIndependentStageFeeds()
         print("HyprAvatar feeds remain independent when a socket is unavailable.")
+        try await VerifyStageCamera.run()
+        print("The stage replaces the webcam for video apps, and the webcam comes back with its source.")
         let defaults = UserDefaults.standard
         let previous = defaults.data(forKey: "outputConfiguration")
         defer {

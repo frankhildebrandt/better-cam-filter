@@ -135,6 +135,7 @@ Grundlage: [Apple: System Extensions and DriverKit](https://developer.apple.com/
 4. Die Kameraerweiterung in den Systemeinstellungen erlauben. Je nach macOS-Version
    unter **Allgemein → Anmeldeobjekte & Erweiterungen → Kameraerweiterungen** oder
    **Datenschutz & Sicherheit**. macOS kann einen Neustart verlangen.
+   Danach unter **Ausgabe** auf **BetterCam neu starten** klicken. Vorher bleibt das Bild in Video-Apps schwarz.
 5. Unter **Einstellungen → Kamera** die Quelle auswählen.
 6. In der Video-App **BetterCam** als Kamera wählen. Bereits geöffnete Video-Apps
    gegebenenfalls neu starten, damit sie das neue Gerät entdecken. Beim ersten Start
@@ -182,8 +183,17 @@ Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die
 - Die Bilder verlassen den Mac nicht. BetterCam gibt sie nur an ein HyprAvatar mit gültiger Signatur
   und Hardened Runtime aus demselben Developer-Team.
 - Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
-- Videokonferenzen bekommen die Bühne über die Fensterfreigabe von HyprAvatar. Die virtuelle Kamera
-  **BetterCam** zeigt weiterhin das normale Bild.
+
+Video-Apps können auch die ganze Bühne sehen, mit dir oder einer anderen Figur. Schalte dafür im Hauptfenster,
+im Menü der Menüleiste oder unter **Einstellungen → Ausgabe** die **HyprAvatar-Bühne als Kamera** ein.
+In der Video-App bleibt **BetterCam** die Kamera, umschalten kannst du auch während eines Gesprächs.
+
+- Das Fenster von HyprAvatar muss offen sein, es darf aber verdeckt sein. Fehlt die Bühne, erscheint das
+  Abwesenheitsbild. Dein Kamerabild geht in dieser Einstellung nie direkt an die Video-App.
+- Die Webcam läuft dann nur, wenn die Figur auf der Bühne sie braucht oder du eine Vorschau offen hast.
+- Die Vorschau in BetterCam zeigt weiterhin dein Kamerabild, nicht die Bühne.
+- Übertragen wird nur das Bild. Ton und Stimme der Figur gehören nicht dazu.
+- HyprAvatar zeichnet mit 1920 × 1080 Pixeln und bis zu 60 FPS. Bei einem anderen Ausgabeformat skaliert BetterCam.
 
 Eine Figur in HyprAvatar kann dich auch nachmachen: Kopf, Blinzeln und Lächeln. In HyprAvatar **Figur → Mach mich
 nach** wählen und in der ersten Sekunde geradeaus schauen, damit BetterCam deine normale Haltung lernt. Für die

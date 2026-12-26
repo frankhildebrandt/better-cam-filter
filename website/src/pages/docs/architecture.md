@@ -16,6 +16,8 @@ AVCaptureDevice → AVCaptureVideoDataOutput
         ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
         └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream → Video-Apps / Browser
 
+HyprAvatar-Bühne → StageReceiver (H.264 über Unix-Socket) → StageCamera → dieselbe Sink-Queue
+
 Lokaler Videoclip → ModelComparisonRunner → Masken und Messwerte im Vergleichsfenster
 ```
 
@@ -64,6 +66,11 @@ Lokaler Videoclip → ModelComparisonRunner → Masken und Messwerte im Vergleic
   virtuelle Kamera aufzuhalten. Bei verdecktem Kamerabild sind beide Bildhälften schwarz.
   Beim Wechsel zwischen Livebild und Abwesenheitsbild verwirft BetterCam ausstehende
   Übertragungen und beginnt die nächste Bildfolge mit einem vollständigen Schlüsselbild.
+- **Bühne als Kamera:** Ist die Bühne als Kamera eingeschaltet und nutzt eine Video-App die virtuelle Kamera,
+  öffnet `StageReceiver` zusätzlich `output.sock`. HyprAvatar verbindet sich, erhält ein Byte mit der
+  gewünschten Bildrate und schickt H.264 im selben Paketformat wie `stage.sock`, nur in der Gegenrichtung.
+  `StageCamera` gibt immer nur das neueste Bild an die virtuelle Kamera weiter und überbrückt Lücken mit
+  `AwayPicture`. Weil die Erweiterung nur einen Producer annimmt, gibt `CaptureEngine` sie vor dem Wechsel frei.
 - **Shared/Face:** `FaceReader` misst mit Vision das größte Gesicht im Kamerabild, `FaceTracker` macht daraus ruhige
   Werte relativ zur Haltung der ersten Sekunde, `FaceFeed` sendet sie über `face.sock`. Verbindung und Prüfung
   des Empfängers teilt es sich mit `Shared/Stage`. Kommt ein Bild an, bevor das letzte gemessen ist, entfällt es.
