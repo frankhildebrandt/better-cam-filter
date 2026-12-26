@@ -37,7 +37,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     }
     var subtitle: String {
         switch self {
-        case .camera: "Wähle die Kamera für dein Livebild."
+        case .camera: "Kameraquelle, automatische Privatsphäre und Energiesparen."
         case .output: "Bildformat und virtuelle Kamera für deine Video-Apps."
         case .gestures: "Wähle für jede Handgeste eine passende Reaction."
         case .recognition: "Passe Erkennung und Masken für jedes Modell an."
@@ -52,10 +52,12 @@ struct ConfigurationView: View {
     @ObservedObject var camera: CameraModel
     @ObservedObject var extensionManager: ExtensionManager
     @ObservedObject var backgrounds: BackgroundModel
+    let scenes: CameraSceneModel
     @AppStorage("settingsCategory") private var selectedCategory = SettingsCategory.camera.rawValue
     @State private var choosingModel = false
+    @State private var comparingModels = false
     @State private var editingProfile: BackgroundProfile?
-    @State private var confirmingDelete = false
+    @State private var profileToDelete: BackgroundProfile?
 
     private var category: SettingsCategory { SettingsCategory(rawValue: selectedCategory) ?? .camera }
 
@@ -89,6 +91,10 @@ struct ConfigurationView: View {
                 }
                 .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 8)
 
+                if category == .gestures {
+                    GestureTestPreview(camera: camera)
+                    Divider()
+                }
                 Form {
                     switch category {
                     case .camera: cameraSections
@@ -118,13 +124,16 @@ struct ConfigurationView: View {
             }
         }
         .sheet(item: $editingProfile) { profile in
-            BackgroundProfileEditor(profile: profile) { draft, imports in
-                try backgrounds.save(draft, imports: imports)
-            }
+            BackgroundProfileEditor(profile: profile, model: backgrounds)
         }
-        .confirmationDialog("Profil „\(backgrounds.selectedProfile?.name ?? "")“ löschen?", isPresented: $confirmingDelete) {
-            Button("Profil löschen", role: .destructive) { backgrounds.deleteSelectedProfile() }
-        } message: {
+        .sheet(isPresented: $comparingModels) {
+            ModelComparisonView(settings: settings, targetFrameRate: $camera.outputConfiguration.frameRate)
+        }
+        .confirmationDialog("Profil „\(profileToDelete?.name ?? "")“ löschen?", isPresented: Binding(
+            get: { profileToDelete != nil }, set: { if !$0 { profileToDelete = nil } }
+        ), presenting: profileToDelete) { profile in
+            Button("Profil löschen", role: .destructive) { backgrounds.deleteProfile(profile.id) }
+        } message: { _ in
             Text("Der Pre-Prompt und die gespeicherten Referenzbilder werden entfernt.")
         }
     }
@@ -157,7 +166,31 @@ struct ConfigurationView: View {
             LabeledContent("Eingangsauflösung", value: camera.isRunning ? camera.inputResolution : "–")
             LabeledContent("Verarbeitung", value: camera.isRunning ? "\(camera.framesPerSecond) FPS" : "–")
         }
-        if let error = camera.error {
+        Section {
+            Toggle("Bei Abwesenheit Bild verdecken", isOn: $camera.automaticPrivacy)
+            if camera.automaticPrivacy {
+                Picker("Abwesenheitsbild einblenden", selection: $camera.absenceDelay) {
+                    ForEach(AbsenceDelay.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                LabeledContent("Status", value: camera.isRunning ? camera.privacy.title : "Bereit")
+            }
+        } header: {
+            Text("Automatische Privatsphäre")
+        } footer: {
+            Text("BetterCam prüft lokal auf Gesichter und Oberkörper. Bei Abwesenheit erscheint „Kurz abwesend“, bei Rückkehr dein bisheriges Bild. Die Kamera bleibt aktiv. Auch andere Personen können die Rückkehr auslösen.")
+        }
+        Section {
+            Toggle("Adaptiv Energie sparen", isOn: $camera.adaptivePowerSaving)
+            if camera.adaptivePowerSaving && camera.isRunning {
+                LabeledContent("Aktuelle Stufe", value: camera.quality.title)
+                LabeledContent("Verarbeitung", value: "Bis zu \(camera.quality.frameRate(for: camera.outputConfiguration)) FPS")
+            }
+        } header: {
+            Text("Leistung")
+        } footer: {
+            Text("Bei hoher Last, Hitze oder im macOS-Stromsparmodus reduziert BetterCam die Analyserate und die Vision-Auflösung. Deine Vorgaben und das Ausgabeformat bleiben gespeichert.")
+        }
+        if let error = camera.error ?? camera.stageError {
             Section {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).textSelection(.enabled)
@@ -221,6 +254,12 @@ struct ConfigurationView: View {
 
         Section {
             modelPicker
+            if settings.isImporting {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Modell wird geprüft …").foregroundStyle(.secondary)
+                }
+            }
             Text(modelDescription)
                 .font(.callout).foregroundStyle(.secondary)
             Button("Modelle verwalten …") { selectedCategory = SettingsCategory.models.rawValue }
@@ -271,15 +310,26 @@ struct ConfigurationView: View {
         Picker("Modell", selection: selectedModel) {
             ForEach([SegmentationProvider.apple, .appleObjects]) { Text($0.title).tag($0.rawValue) }
             ForEach(SegmentationModelCatalog.models) { Text($0.title).tag($0.id) }
-            ForEach(settings.installedModels.filter { $0.catalogID == nil }) { Text($0.name).tag($0.id) }
+            ForEach(settings.installedModels.filter { $0.currentCatalogID == nil }) { Text($0.name).tag($0.id) }
+            if settings.configuration.provider == .custom && selectedModel.wrappedValue == "missing" {
+                Text("\(settings.configuration.customModelName ?? "Modell") · nicht verfügbar").tag("missing").disabled(true)
+            }
             Text("Eigenes Modell importieren …").tag("import")
         }
         .disabled(settings.isBusy)
     }
 
     @ViewBuilder private var modelSections: some View {
-        Section("Auswahl") { modelPicker }
-        ModelCatalogSection(settings: settings)
+        Section {
+            modelPicker
+            Button("Modelle mit Videoclip vergleichen …", systemImage: "chart.bar.xaxis") { comparingModels = true }
+                .disabled(settings.isBusy)
+        } header: {
+            Text("Auswahl")
+        } footer: {
+            Text("Vergleiche Maskenqualität, Flackern und Geschwindigkeit mit demselben lokalen Video. Die Auswahl ändert sich erst beim Übernehmen.")
+        }
+        ModelCatalogSection(settings: settings, scenes: scenes)
         Section("Eigene Core-ML-Modelle") {
             LabeledContent("Zuletzt gewähltes eigenes Modell", value: settings.configuration.customModelName ?? "Keines")
             Button("Modell importieren …", systemImage: "square.and.arrow.down") { choosingModel = true }
@@ -326,7 +376,7 @@ struct ConfigurationView: View {
                 Button("Bearbeiten …") { editingProfile = backgrounds.selectedProfile }
                     .disabled(backgrounds.selectedProfile == nil)
                 Spacer()
-                Button("Löschen …", role: .destructive) { confirmingDelete = true }
+                Button("Löschen …", role: .destructive) { profileToDelete = backgrounds.selectedProfile }
                     .disabled(backgrounds.selectedProfile == nil)
             }
         } header: {
@@ -336,19 +386,41 @@ struct ConfigurationView: View {
         }
         .disabled(backgrounds.isGenerating)
 
-        Section("Verbindung") {
+        Section {
             Toggle("Codex automatisch bei Bedarf starten", isOn: $backgrounds.automaticallyStartServer)
             if backgrounds.automaticallyStartServer {
-                Text("BetterCam startet Codex beim Generieren und beendet den Prozess anschließend. Codex muss installiert und angemeldet sein.")
+                Text("BetterCam startet Codex nur für die Prüfung oder Generierung und beendet den Prozess anschließend.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                TextField("Server-Adresse", text: $backgrounds.serverAddress)
+                TextField("Server-Adresse", text: $backgrounds.serverAddress, prompt: Text("ws://127.0.0.1:4500"))
                     .textFieldStyle(.roundedBorder)
-                Text("Verwende die Adresse deines lokalen Codex App Servers.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if backgrounds.invalidAddress {
+                    Label("Gib eine lokale WebSocket-Adresse ohne Zugangsdaten ein, etwa ws://127.0.0.1:4500.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.orange)
+                }
             }
+            HStack {
+                Button("Verbindung prüfen") { Task { await backgrounds.checkConnection() } }
+                    .disabled(backgrounds.invalidAddress)
+                switch backgrounds.connectionCheck {
+                case .idle: EmptyView()
+                case .checking:
+                    ProgressView().controlSize(.small)
+                    Text("Verbinde mit Codex …").foregroundStyle(.secondary)
+                case .connected:
+                    Label("Codex hat geantwortet.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                case .failed(let reason):
+                    Label(reason, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).textSelection(.enabled)
+                }
+            }
+        } header: {
+            Text("Verbindung")
+        } footer: {
+            Text("Die Prüfung sendet keine Vorgaben oder Bilder. Anmeldung und Bildgenerierung werden erst beim Erzeugen benötigt.")
         }
-        .disabled(backgrounds.isGenerating)
+        .disabled(backgrounds.isGenerating || backgrounds.isCheckingConnection)
         if let error = backgrounds.error {
             Section {
                 Label(error, systemImage: "exclamationmark.triangle")
@@ -360,8 +432,8 @@ struct ConfigurationView: View {
     private var selectedModel: Binding<String> {
         Binding(get: {
             guard settings.configuration.provider == .custom else { return settings.configuration.provider.rawValue }
-            let installed = settings.installedModels.first { $0.modelURL == settings.configuration.customModelURL }
-            return installed?.catalogID ?? installed?.id ?? "import"
+            let installed = settings.installedModels.first { settings.isActive($0) }
+            return installed?.currentCatalogID ?? installed?.id ?? "missing"
         }, set: { selected in
             if let provider = SegmentationProvider(rawValue: selected), provider != .custom { settings.select(provider) }
             else if selected == "import" { choosingModel = true }

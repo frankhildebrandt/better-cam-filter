@@ -5,6 +5,29 @@ struct AccessoryRegionsTests {
     private let width = 100
     private let height = 60
 
+    @Test func diagonalRunsPreserveContactOrderAndBoundsAcrossRegions() {
+        let labels: [UInt8] = [
+            1, 1, 0, 1, 0, 2,
+            0, 0, 1, 0, 0, 2,
+            0, 1, 0, 1, 1, 0,
+            2, 0, 0, 0, 0, 1
+        ]
+        var regions = [PixelComponents.Region]()
+        PixelComponents.forEachRegion(labels, width: 6, height: 4) { regions.append($0) }
+        #expect(regions.map(\.label) == [1, 2, 2])
+        #expect(regions.map(\.count) == [8, 2, 1])
+        // The first nearest contact wins ties when bridging to a person.
+        #expect(regions.map(\.pixels) == [[0, 1, 8, 3, 13, 15, 16, 23], [5, 11], [18]])
+        for region in regions {
+            let bounds = region.bounds
+            let xs = region.pixels.map { $0 % 6 }, ys = region.pixels.map { $0 / 6 }
+            #expect(bounds.left == xs.min())
+            #expect(bounds.right == xs.max())
+            #expect(bounds.top == ys.min())
+            #expect(bounds.bottom == ys.max())
+        }
+    }
+
     @Test func growsFromPersonIntoChairArmAndThinColoredCable() {
         var rgba = canvas()
         var alpha = [UInt8](repeating: 0, count: width * height)

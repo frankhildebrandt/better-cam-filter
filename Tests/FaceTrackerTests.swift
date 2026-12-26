@@ -65,7 +65,26 @@ struct FaceTrackerTests {
     @Test func eyesStayClosedAsLongAsThePersonKeepsThemClosed() throws {
         var person = Person()
         _ = person.hold(5)
-        #expect(person.hold(3) { $0.eyes = 0.06 }.allSatisfy { $0.closed > 0.95 })
+        // A closure longer than the tracking window must not become the new open-eye reference.
+        #expect(person.hold(8) { $0.eyes = 0.06 }.allSatisfy { $0.closed > 0.95 })
+        #expect(person.hold(0.5).allSatisfy { $0.closed < 0.05 })
+    }
+
+    @Test func openingEyesWideDoesNotPreventLearningTheUsualPostureAgain() {
+        var person = Person()
+        _ = person.hold(5)
+        _ = person.hold(2) { $0.eyes = 0.50 }
+        let resting = person.hold(6)
+        #expect(resting.suffix(60).allSatisfy { $0.closed < 0.05 })
+        #expect(person.hold(6) { $0.eyes = 0.06 }.allSatisfy { $0.closed > 0.95 })
+    }
+
+    @Test func oneInvalidMeasurementCannotPoisonLaterMovements() throws {
+        var person = Person()
+        _ = person.hold(2)
+        #expect(person.hold(0.02) { $0.yaw = .nan }.isEmpty)
+        let next = try #require(person.hold(0.02).last)
+        #expect(try JSONDecoder().decode(FaceMovement.self, from: next.line) == next)
     }
 
     /// The numbers are those of a real person who looked at the keyboard.

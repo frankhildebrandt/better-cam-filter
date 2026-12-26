@@ -19,36 +19,51 @@ enum CustomMaskDecoder {
     static func size(of shape: [NSNumber]) throws -> (width: Int, height: Int) {
         let dimensions = shape.map(\.intValue)
         guard (2...4).contains(dimensions.count), dimensions.dropLast(2).allSatisfy({ $0 == 1 }),
-              let width = dimensions.last, width > 0, dimensions[dimensions.count - 2] > 0 else {
+              let width = dimensions.last, width > 0,
+              let height = dimensions.dropLast().last, height > 0,
+              width <= Int.max / MemoryLayout<Float>.stride / height else {
             throw CustomSegmentationError.unsupportedOutput
         }
-        return (width, dimensions[dimensions.count - 2])
+        return (width, height)
     }
 
     static func image(from array: MLMultiArray) throws -> CIImage {
-        let size = try size(of: array.shape)
+        let (width, height) = try size(of: array.shape)
         let strides = array.strides.map(\.intValue)
-        var pixels = [Float](repeating: 0, count: size.width * size.height)
-        for y in 0..<size.height {
-            for x in 0..<size.width {
-                let index = y * strides[strides.count - 2] + x * strides[strides.count - 1]
-                let value: Float
-                switch array.dataType {
-                case .float32: value = array.dataPointer.assumingMemoryBound(to: Float.self)[index]
-                case .double: value = Float(array.dataPointer.assumingMemoryBound(to: Double.self)[index])
-                case .float16: value = halfFloat(array.dataPointer.assumingMemoryBound(to: UInt16.self)[index])
-                default: throw CustomSegmentationError.unsupportedOutput
+        guard let dx = strides.last, let dy = strides.dropLast().last, dx >= 0, dy >= 0 else {
+            throw CustomSegmentationError.unsupportedOutput
+        }
+        let rowBytes = width * MemoryLayout<Float>.stride
+        // Lock Core ML's backing storage once and write an independent mask for deferred CI rendering.
+        let data = try array.withUnsafeBytes { bytes in
+            func decode<T, Value: BinaryFloatingPoint>(_ type: T.Type, convert: (T) -> Value) throws -> Data {
+                let source = bytes.bindMemory(to: type)
+                let (lastRow, rowOverflow) = (height - 1).multipliedReportingOverflow(by: dy)
+                let (lastColumn, columnOverflow) = (width - 1).multipliedReportingOverflow(by: dx)
+                guard !rowOverflow, !columnOverflow, lastRow < source.count, lastColumn < source.count - lastRow else {
+                    throw CustomSegmentationError.unsupportedOutput
                 }
-                guard value.isFinite, value >= 0, value <= 1 else { throw CustomSegmentationError.invalidMask }
-                pixels[y * size.width + x] = value
+                var data = Data(count: rowBytes * height)
+                try data.withUnsafeMutableBytes { destination in
+                    let pixels = destination.bindMemory(to: Float.self)
+                    for y in 0..<height {
+                        for x in 0..<width {
+                            let value = convert(source[y * dy + x * dx])
+                            guard value.isFinite, value >= 0, value <= 1 else { throw CustomSegmentationError.invalidMask }
+                            pixels[y * width + x] = Float(value)
+                        }
+                    }
+                }
+                return data
+            }
+            switch array.dataType {
+            case .float32: return try decode(Float.self) { $0 }
+            case .double: return try decode(Double.self) { $0 }
+            case .float16: return try decode(UInt16.self, convert: halfFloat)
+            default: throw CustomSegmentationError.unsupportedOutput
             }
         }
-        return image(topDownPixels: pixels, width: size.width, height: size.height)
-    }
-
-    static func image(topDownPixels: [Float], width: Int, height: Int) -> CIImage {
-        let data = topDownPixels.withUnsafeBytes { Data($0) }
-        return CIImage(bitmapData: data, bytesPerRow: width * MemoryLayout<Float>.size,
+        return CIImage(bitmapData: data, bytesPerRow: rowBytes,
                        size: CGSize(width: width, height: height), format: .Lf, colorSpace: nil)
     }
 

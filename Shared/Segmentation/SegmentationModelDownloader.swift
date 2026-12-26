@@ -16,9 +16,12 @@ enum SegmentationDownloadError: LocalizedError {
     }
 }
 
-typealias SegmentationDownloadTransport = @Sendable (
-    URL, URL, @escaping @Sendable (Double) -> Void
-) async throws -> HTTPURLResponse
+typealias SegmentationDownloadBytes = @Sendable (Int64) throws -> Void
+typealias SegmentationDownloadTransport = @Sendable (URL, URL, @escaping SegmentationDownloadBytes) async throws -> HTTPURLResponse
+
+private func isSecureDownloadURL(_ url: URL?) -> Bool {
+    url?.scheme?.lowercased() == "https" && url?.host?.isEmpty == false
+}
 
 struct SegmentationModelDownloader: Sendable {
     private let temporaryRoot: URL
@@ -35,7 +38,7 @@ struct SegmentationModelDownloader: Sendable {
     /// Return an owned temporary model only after its fixed byte count and SHA-256 match the catalog.
     func download(_ model: DownloadableSegmentationModel,
                   progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
-        guard model.downloadURL.scheme?.lowercased() == "https", model.downloadURL.host != nil else {
+        guard isSecureDownloadURL(model.downloadURL) else {
             throw SegmentationDownloadError.insecureURL
         }
         guard !model.fileName.isEmpty, model.fileName != ".", model.fileName != "..",
@@ -49,9 +52,13 @@ struct SegmentationModelDownloader: Sendable {
         defer { if !complete { try? FileManager.default.removeItem(at: directory) } }
         let file = directory.appendingPathComponent(model.fileName)
         progress(0)
-        let response = try await transport(model.downloadURL, file, progress)
+        // The catalog is authoritative even when the response is chunked or its Content-Length is wrong.
+        let response = try await transport(model.downloadURL, file) { received in
+            guard received >= 0, received <= model.byteCount else { throw SegmentationDownloadError.sizeMismatch }
+            if received > 0 { progress(min(0.99, Double(received) / Double(model.byteCount))) }
+        }
         guard (200...299).contains(response.statusCode) else { throw SegmentationDownloadError.httpStatus(response.statusCode) }
-        guard response.url?.scheme?.lowercased() == "https" else { throw SegmentationDownloadError.insecureURL }
+        guard isSecureDownloadURL(response.url) else { throw SegmentationDownloadError.insecureURL }
         try Task.checkCancellation()
         let bytes = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber
         guard bytes?.int64Value == model.byteCount else { throw SegmentationDownloadError.sizeMismatch }
@@ -71,17 +78,17 @@ struct SegmentationModelDownloader: Sendable {
     }
 }
 
-/// URLSession owns its temporary file only during the delegate callback, so copy before returning.
+/// Claim URLSession's temporary file during the delegate callback without copying a second model.
 private final class ModelDownloadTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<HTTPURLResponse, any Error>?
     private var session: URLSession?
     private var destination: URL?
-    private var progress: (@Sendable (Double) -> Void)?
+    private var progress: SegmentationDownloadBytes?
     private var cancelled = false
 
     func download(_ source: URL, to destination: URL,
-                  progress: @escaping @Sendable (Double) -> Void) async throws -> HTTPURLResponse {
+                  progress: @escaping SegmentationDownloadBytes) async throws -> HTTPURLResponse {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 lock.lock()
@@ -108,33 +115,30 @@ private final class ModelDownloadTransfer: NSObject, URLSessionDownloadDelegate,
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
-        guard totalBytesExpectedToWrite > 0 else { return }
-        lock.lock()
-        let progress = self.progress
-        lock.unlock()
-        progress?(min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
+        let progress = lock.withLock { self.progress }
+        do { try progress?(totalBytesWritten) }
+        catch { finish(.failure(error)) }
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        lock.lock()
-        let destination = self.destination
-        lock.unlock()
+        let destination = lock.withLock { self.destination }
         do {
             guard let response = downloadTask.response as? HTTPURLResponse, let destination else {
                 throw SegmentationDownloadError.invalidResponse
             }
-            try FileManager.default.copyItem(at: location, to: destination)
+            try FileManager.default.moveItem(at: location, to: destination)
             finish(.success(response))
         } catch { finish(.failure(error)) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        if let error { finish(.failure(error)) }
+        // Success was already delivered by didFinishDownloadingTo. Never strand a continuation without a file.
+        finish(.failure(error ?? SegmentationDownloadError.invalidResponse))
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
-        guard request.url?.scheme?.lowercased() == "https" else {
+        guard isSecureDownloadURL(request.url) else {
             completionHandler(nil)
             finish(.failure(SegmentationDownloadError.insecureURL))
             return
@@ -155,6 +159,7 @@ private final class ModelDownloadTransfer: NSObject, URLSessionDownloadDelegate,
         self.continuation = nil
         let session = self.session
         self.session = nil
+        destination = nil
         progress = nil
         lock.unlock()
         continuation?.resume(with: result)

@@ -11,9 +11,17 @@ def main():
     binary.parent.mkdir(parents=True, exist_ok=True)
     sources = sorted((root / "Shared").rglob("*.swift"))
     sources += sorted((root / "App" / "Camera").glob("*.swift"))
-    sources += [root / "App" / "CameraModel.swift", root / "Tools" / "VerifyCameraSettings.swift"]
+    sources += sorted((root / "Backgrounds").glob("*.swift"))
+    sources += [root / "App" / name for name in (
+        "CameraModel.swift", "CameraSceneModel.swift", "BackgroundModel.swift", "SegmentationSettingsModel.swift",
+    )]
+    sources.append(root / "Tests" / "CustomModelFixture.swift")
+    sources += [root / "Tools" / name for name in (
+        "VerifyCameraSettings.swift", "VerifyBackgroundSettings.swift", "VerifyCameraScenes.swift",
+        "VerifyCapturePolicies.swift", "VerifyModelManagement.swift",
+    )]
     subprocess.run(
-        ["xcrun", "swiftc", "-O", "-swift-version", "6", "-parse-as-library",
+        ["xcrun", "swiftc", "-O", "-whole-module-optimization", "-swift-version", "6", "-parse-as-library",
          *map(str, sources), "-o", str(binary)],
         cwd=root, check=True, timeout=180,
     )

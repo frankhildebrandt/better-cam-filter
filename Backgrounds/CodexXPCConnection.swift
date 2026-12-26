@@ -1,31 +1,38 @@
 import Foundation
 
 final class CodexXPCConnection: CodexConnection {
-    private nonisolated let channel = CodexXPCChannel()
+    private nonisolated let channel: CodexXPCChannel
 
-    func send(_ text: String) async throws { try await channel.send(text) }
+    init(session: NSXPCConnection = NSXPCConnection(serviceName: "de.bettercam.CodexServer")) {
+        channel = CodexXPCChannel(session: session)
+    }
+
+    func send(_ data: Data) async throws { try await channel.send(data) }
     func receive() async throws -> Data { try await channel.receive() }
     nonisolated func cancel() { channel.cancel() }
 }
 
 /// Keeps continuations safe across XPC's reply, invalidation and cancellation queues.
 private final class CodexXPCChannel: @unchecked Sendable {
+    private static let disconnected = BackgroundError.message(
+        "Die Verbindung zum Codex-Hilfsprozess wurde beendet. Bitte erneut versuchen."
+    )
     private let session: NSXPCConnection
     private let lock = NSLock()
     private var pending: [UUID: CheckedContinuation<Data?, any Error>] = [:]
     private var closed = false
 
-    nonisolated init() {
-        session = NSXPCConnection(serviceName: "de.bettercam.CodexServer")
+    nonisolated init(session: NSXPCConnection) {
+        self.session = session
         session.remoteObjectInterface = NSXPCInterface(with: CodexAppServerService.self)
         session.invalidationHandler = { [weak self] in self?.failAll() }
         session.interruptionHandler = { [weak self] in self?.cancel() }
         session.resume()
     }
 
-    func send(_ text: String) async throws {
+    func send(_ data: Data) async throws {
         _ = try await request { proxy, reply in
-            proxy.send(Data(text.utf8)) { reply(nil, $0) }
+            proxy.send(data) { reply(nil, $0) }
         }
     }
 
@@ -53,7 +60,9 @@ private final class CodexXPCChannel: @unchecked Sendable {
                     pending[id] = continuation
                     return true
                 }
-                guard registered else { continuation.resume(throwing: CancellationError()); return }
+                // Invalidation can also happen between two requests. Surface that failure
+                // just like an interrupted in-flight call, even when no task was cancelled.
+                guard registered else { continuation.resume(throwing: Self.disconnected); return }
                 let proxy = session.remoteObjectProxyWithErrorHandler { [weak self] error in
                     self?.finish(id, data: nil, error: "Codex-Hilfsprozess nicht erreichbar: \(error.localizedDescription)")
                 }
@@ -80,7 +89,7 @@ private final class CodexXPCChannel: @unchecked Sendable {
             return continuations
         }
         for continuation in continuations {
-            continuation.resume(throwing: BackgroundError.message("Die Verbindung zum Codex-Hilfsprozess wurde beendet. Bitte erneut versuchen."))
+            continuation.resume(throwing: Self.disconnected)
         }
     }
 }

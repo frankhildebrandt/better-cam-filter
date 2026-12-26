@@ -51,6 +51,52 @@ struct GestureReactionPlaybackTests {
         #expect(playback.active?.reaction == .pawFive)
     }
 
+    @Test func previouslyCapturedFrameCannotCancelAFreshPreview() {
+        var playback = GestureReactionPlayback()
+        playback.preview(.pawFive, for: .openPalm, at: 10)
+        // The slow analysis of this frame began before the preview button was pressed.
+        playback.expire(at: 9.9)
+        playback.expire(at: 10.1)
+        #expect(playback.active?.reaction == .pawFive)
+        #expect(playback.active?.startedAt == 10)
+        playback.expire(at: 13)
+        #expect(playback.active == nil)
+    }
+
+    @Test func nonfinitePreviewTimeCannotBlockAutomaticReactions() {
+        var playback = enabledPlayback()
+        playback.preview(.pawFive, for: .openPalm, at: .nan)
+        feed(.peace, to: &playback, startingAt: 1)
+        #expect(playback.active?.reaction == .bunnyPeek)
+    }
+
+    @Test func variableAnalysisLatencyDoesNotCountTowardHoldOrCutOffTheEntrance() {
+        var playback = enabledPlayback()
+        let pose = GestureObservation(gesture: .thumbsUp, anchor: CGPoint(x: 0.6, y: 0.4))
+        for (capture, frame) in [(1.0, 1.05), (1.2, 1.3), (1.4, 1.6)] {
+            playback.observe(pose, at: capture, renderedAt: frame)
+            #expect(playback.active == nil)
+        }
+        playback.observe(pose, at: 1.6, renderedAt: 1.8)
+        #expect(playback.active?.reaction == .goodBean)
+        #expect(playback.active?.progress(at: 1.8) == 0)
+        playback.expire(at: 4.7)
+        #expect(playback.active != nil)
+        playback.expire(at: 4.81)
+        #expect(playback.active == nil)
+    }
+
+    @Test func invalidObservationBreaksTheHoldWithoutEndingAnActivePreview() {
+        var playback = enabledPlayback()
+        feed(.peace, to: &playback, startingAt: 1, count: 6)
+        playback.observe(nil, at: .nan)
+        feed(.peace, to: &playback, startingAt: 1.6, count: 1)
+        #expect(playback.active == nil)
+        playback.preview(.pawFive, for: .openPalm, at: 2)
+        playback.observe(nil, at: .infinity)
+        #expect(playback.active?.reaction == .pawFive)
+    }
+
     @Test func changingAssignmentOrDisablingClearsPendingHoldAndActiveReaction() {
         var playback = enabledPlayback()
         feed(.peace, to: &playback, startingAt: 1, count: 4)

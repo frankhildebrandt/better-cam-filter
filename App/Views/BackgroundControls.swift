@@ -21,8 +21,11 @@ struct BackgroundControls: View {
                     Text(name).font(.caption).lineLimit(2).foregroundStyle(.secondary)
                 }
                 libraryPreviews
+                    .disabled(backgrounds.isLoadingImage)
                 HStack {
                     Button("Importieren …", systemImage: "plus") { choosingBackground = true }
+                        .disabled(backgrounds.isLoadingImage)
+                    if backgrounds.isLoadingImage { ProgressView().controlSize(.small) }
                     Spacer(minLength: 4)
                     Button("Alle Bilder …") { showingLibrary = true }
                         .disabled(backgrounds.library.isEmpty)
@@ -30,7 +33,8 @@ struct BackgroundControls: View {
                 .controlSize(.small)
             }
             Button { showingGenerator = true } label: {
-                Label("Hintergrund erzeugen …", systemImage: "sparkles")
+                Label(backgrounds.hasUnsavedImage ? "Ungespeichertes Bild …" : "Hintergrund erzeugen …",
+                      systemImage: backgrounds.hasUnsavedImage ? "photo" : "sparkles")
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 3)
             }
@@ -39,6 +43,13 @@ struct BackgroundControls: View {
                     ProgressView().controlSize(.small)
                     Text(backgrounds.status).font(.caption).foregroundStyle(.secondary)
                 }
+            } else if backgrounds.hasUnsavedImage {
+                Label("Dein Bild ist noch nicht gespeichert. Beim Beenden geht es verloren.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+                Button("Erneut speichern") { backgrounds.retrySave() }
+            } else if let error = backgrounds.error {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange).textSelection(.enabled)
             }
             if let error = backgrounds.libraryError {
                 Label(error, systemImage: "exclamationmark.triangle")
@@ -46,6 +57,7 @@ struct BackgroundControls: View {
             }
             Divider()
             keepMaskControls
+                .disabled(camera.privacy.coversCamera)
         }
     }
 
@@ -77,9 +89,17 @@ struct BackgroundControls: View {
 
     private func thumbnailButton(_ entry: GeneratedBackground) -> some View {
         let isActive = camera.backgroundLibraryID == entry.id && camera.backgroundEnabled
-        return Button { backgrounds.select(entry, camera: camera) } label: {
+        return Button { Task { await backgrounds.select(entry, camera: camera) } } label: {
             VStack(alignment: .leading, spacing: 5) {
-                BackgroundThumbnail(url: backgrounds.imageURL(entry), height: 68)
+                BackgroundThumbnail(url: backgrounds.imageURL(entry), height: 68,
+                                    validate: { try backgrounds.validatedImageURL(entry) })
+                    .overlay(alignment: .topLeading) {
+                        if entry.isFavorite {
+                            Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
+                                .padding(4).background(.black.opacity(0.55), in: Circle()).padding(4)
+                                .accessibilityLabel("Favorit")
+                        }
+                    }
                     .overlay(alignment: .bottomTrailing) {
                         if isActive {
                             Image(systemName: "checkmark.circle.fill")

@@ -3,6 +3,7 @@ import SwiftUI
 struct PreviewView: View {
     let image: CGImage?
     let isRunning: Bool
+    var compact = false
 
     var body: some View {
         ZStack {
@@ -14,10 +15,12 @@ struct PreviewView: View {
                 VStack(spacing: 12) {
                     Image(systemName: isRunning ? "camera.aperture" : "video.slash")
                         .font(.system(size: 38, weight: .light))
-                    Text(isRunning ? "Warte auf Kamerabild …" : "Dein Bild beginnt hier")
+                    Text(isRunning ? "Warte auf Kamerabild …" : compact ? "Gestenvorschau" : "Dein Bild beginnt hier")
                         .font(.headline)
-                    Text(isRunning ? "Die Kamera wird vorbereitet." : "Starte deine Kamera in der Seitenleiste.")
-                        .font(.callout).foregroundStyle(.white.opacity(0.5))
+                    if !compact {
+                        Text(isRunning ? "Die Kamera wird vorbereitet." : "Starte deine Kamera in der Seitenleiste.")
+                            .font(.callout).foregroundStyle(.white.opacity(0.5))
+                    }
                 }
                 .foregroundStyle(.white.opacity(0.8))
             }

@@ -19,17 +19,18 @@ final class AccessoryTemporalFilter {
     func filter(_ evidence: [UInt8], person: [UInt8], rgba: [UInt8],
                 width: Int, height: Int, time: Double) -> [UInt8] {
         let count = evidence.count
-        guard width > 0, height > 0, count == width * height, person.count == count,
-              rgba.count == count * 4, time.isFinite else { reset(); return [UInt8](repeating: 0, count: count) }
+        // Avoid allocating a full history on every frame while nobody is in the picture.
+        guard width > 0, height > 0, count / width == height, count % width == 0, person.count == count,
+              rgba.count / 4 == count, rgba.count % 4 == 0, time.isFinite,
+              let bounds = Self.personBounds(person, width: width) else {
+            reset()
+            return [UInt8](repeating: 0, count: count)
+        }
         let discontinuity = lastTime.map { time < $0 || time - $0 > 0.3 } ?? false
         if dimensions != (width, height) || discontinuity {
             reset()
             history = AccessoryPixelHistory(colors: rgba)
             dimensions = (width, height)
-        }
-        guard let bounds = Self.personBounds(person, width: width) else {
-            reset()
-            return [UInt8](repeating: 0, count: count)
         }
         let margin = CGFloat(max(2, width / 5))
         let relocated = !previousPersonBounds.isNull

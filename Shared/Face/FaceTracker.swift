@@ -24,28 +24,40 @@ struct FaceTracker {
     private static let droopPerDegree = 0.03
     /// Lids that hang lower than this say nothing about how far the eyes usually open.
     private static let raised = 0.75
+    private static let closed = 0.4
 
     private var seen: [FaceMeasure] = []
     private var usual: FaceMeasure?
     private var eyes: [(time: Double, value: Double)] = []
+    private var openEyes = Double.ulpOfOne
     private var yaw = SteadyValue(), pitch = SteadyValue(), roll = SteadyValue(), smile = SteadyValue(speed: 0.5)
 
     /// Nil during the first moment.
     mutating func follow(_ measure: FaceMeasure, at time: Double) -> FaceMovement? {
+        // A non-finite value would permanently poison the filter and make every JSON line fail.
+        guard time.isFinite, measure.yaw.isFinite, measure.pitch.isFinite, measure.roll.isFinite,
+              measure.eyes.isFinite, measure.eyes >= 0, measure.smile.isFinite else { return nil }
         let turned = measure.pitch - (usual ?? measure).pitch
         let lids = 1 - min(max(turned * Self.droopPerDegree, 0), 0.5)
-        if lids > Self.raised { remember(measure.eyes, at: time) }
+        // The resting posture must still be learnable after a wide-eyed expression.
+        // Never learn fully closed lids, even if the person blinked during calibration.
+        let resting = min(usual?.eyes ?? openEyes, openEyes)
+        let threshold = max(Self.raised * resting, Self.closed * openEyes)
+        if lids > Self.raised, usual == nil || measure.eyes > threshold * lids {
+            remember(measure.eyes, at: time)
+        }
         guard let usual = usual ?? introduce(measure) else { return nil }
         let lift = smile.follow(measure.smile - usual.smile - Self.liftPerDegree * turned, at: time)
         return FaceMovement(yaw: yaw.follow(measure.yaw - usual.yaw, at: time), pitch: pitch.follow(turned, at: time),
                             roll: roll.follow(measure.roll - usual.roll, at: time),
-                            closed: 1 - Self.rise(measure.eyes / (openEyes * lids), from: 0.4, to: 0.75),
+                            closed: 1 - Self.rise(measure.eyes / (openEyes * lids), from: Self.closed, to: Self.raised),
                             smile: Self.rise(lift, from: 0.012, to: 0.04))
     }
 
     private mutating func remember(_ openness: Double, at time: Double) {
         eyes.append((time, openness))
         eyes.removeAll { $0.time < time - Self.memory }
+        openEyes = max(eyes.map(\.value).sorted()[eyes.count * 3 / 4], .ulpOfOne)
     }
 
     private mutating func introduce(_ measure: FaceMeasure) -> FaceMeasure? {
@@ -56,9 +68,6 @@ struct FaceTracker {
                             eyes: middle(\.eyes), smile: middle(\.smile))
         return usual
     }
-
-    /// Open eyes are more frequent than closed ones, so the upper quarter ignores every blink.
-    private var openEyes: Double { max(eyes.map(\.value).sorted()[eyes.count * 3 / 4], .ulpOfOne) }
 
     /// 0 below the first value, 1 above the second one and a smooth way between them.
     private static func rise(_ value: Double, from low: Double, to high: Double) -> Double {

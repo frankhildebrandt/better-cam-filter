@@ -33,6 +33,7 @@ final class GestureAnalysisWorker: @unchecked Sendable {
     }
 
     func submit(_ image: CIImage, at time: Double) {
+        guard time.isFinite else { return }
         lock.lock()
         guard !busy, time >= nextAnalysis else { lock.unlock(); return }
         busy = true
@@ -45,9 +46,8 @@ final class GestureAnalysisWorker: @unchecked Sendable {
         queue.async { [self, input] in
             let result: GestureAnalysisResult = autoreleasepool {
                 do {
-                    let scale = min(1, 640 / input.image.extent.width)
-                    let small = input.image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-                    return GestureAnalysisResult(observation: try detector.detect(in: small), time: input.time, error: nil)
+                    // The detector handles sizing and aspect ratio for both axes.
+                    return GestureAnalysisResult(observation: try detector.detect(in: input.image), time: input.time, error: nil)
                 } catch {
                     return GestureAnalysisResult(observation: nil, time: input.time,
                                                  error: "Gestenerkennung fehlgeschlagen: \(error.localizedDescription)")

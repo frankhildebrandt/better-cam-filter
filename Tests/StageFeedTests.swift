@@ -5,23 +5,32 @@ import Foundation
 import Testing
 @testable import BetterCamCore
 
+private func withAddress(of socket: URL, _ operation: (UnsafePointer<sockaddr>, socklen_t) -> Int32) -> Int32 {
+    var address = sockaddr_un()
+    address.sun_family = sa_family_t(AF_UNIX)
+    withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: socket.path.utf8) }
+    return withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            operation($0, socklen_t(MemoryLayout<sockaddr_un>.size))
+        }
+    }
+}
+
 /// A stage that reads packets from the feed. All calls block, so tests run them off the main thread.
 private final class Stage {
     let descriptor: Int32
 
     init(_ socket: URL) throws {
-        descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { throw POSIXError(.EMFILE) }
         var patience = timeval(tv_sec: 20, tv_usec: 0)
         setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout.size(ofValue: patience)))
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: socket.path.utf8) }
-        let status = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-            }
+        let status = withAddress(of: socket) { Darwin.connect(descriptor, $0, $1) }
+        guard status == 0 else {
+            Darwin.close(descriptor)
+            throw POSIXError(.ECONNREFUSED)
         }
-        guard status == 0 else { throw POSIXError(.ECONNREFUSED) }
+        self.descriptor = descriptor
     }
 
     private func read(_ count: Int) -> Data? {
@@ -78,6 +87,47 @@ private final class Stage {
         #expect(packets.allSatisfy { !$0.payload.isEmpty })
     }
 
+    @Test func privacyRevokesPendingPacketsAndResumesWithAKeyFrame() async throws {
+        var (feed, changes) = try feed()
+        defer { feed.stop() }
+        let stage = try Stage(socket)
+        #expect(await changes.next() == true)
+        let output = PrivacyOutputGate()
+        output.setPolicy(PrivacyPolicy(delay: .short, revision: 1))
+        let original = output.beginFrame(.present, revision: 1)
+        let picture = CIImage(color: .red).cropped(to: StagePicture.half)
+        let blank = CIImage(color: .black).cropped(to: StagePicture.half)
+        try feed.send(picture, mask: picture, at: .zero, using: context, permit: original)
+        #expect(stage.packet()?.kind == 2)
+        #expect(stage.packet()?.kind == 1)
+        let away = output.beginFrame(.away, revision: 1)
+        try feed.send(picture, mask: picture, at: CMTime(value: 1, timescale: 30), using: context, permit: original)
+        try feed.send(blank, mask: blank, at: CMTime(value: 2, timescale: 30), using: context, permit: away)
+        #expect(stage.packet()?.kind == 1)
+        let resumed = output.beginFrame(.present, revision: 1)
+        try feed.send(picture, mask: picture, at: CMTime(value: 3, timescale: 30), using: context, permit: resumed)
+        #expect(stage.packet()?.kind == 1)
+    }
+
+    @Test func revokedSocketWriteIsSkippedWithoutLosingTheNextPacket() throws {
+        var pair: [Int32] = [-1, -1]
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
+        defer { Darwin.close(pair[1]) }
+        let queue = DispatchQueue(label: "test.privacy")
+        let connection = StageConnection(pair[0], queue: queue) {}
+        defer { connection.close() }
+        let gate = PrivacyOutputGate()
+        let old = gate.beginFrame(.off, revision: 0)
+        gate.setPolicy(PrivacyPolicy(delay: .immediate, revision: 1))
+        let current = gate.beginFrame(.away, revision: 1)
+        let first = queue.sync { connection.write(Data([1, 2, 3]), permit: old) }
+        let second = queue.sync { connection.write(Data([4]), permit: current) }
+        #expect(!first && second)
+        var byte: UInt8 = 0
+        #expect(Darwin.recv(pair[1], &byte, 1, MSG_DONTWAIT) == 1)
+        #expect(byte == 4)
+    }
+
     @Test func theFeedTellsWhenTheStageHasGone() async throws {
         var (feed, changes) = try feed()
         defer { feed.stop() }
@@ -130,11 +180,88 @@ private final class Stage {
     }
 
     @Test func aStaleSocketOfAnEarlierRunIsReplaced() throws {
-        try Data().write(to: socket)
+        // Leave behind a real bound socket, as after a process was killed.
+        let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        try #require(descriptor >= 0)
+        let result = withAddress(of: socket) { Darwin.bind(descriptor, $0, $1) }
+        Darwin.close(descriptor)
+        try #require(result == 0)
         let (feed, _) = try feed()
         #expect(throws: Never.self) { try Stage(socket) }
         feed.stop()
         #expect(!FileManager.default.fileExists(atPath: socket.path))
+    }
+
+    @Test func repeatedStartKeepsTheSocketReachable() async throws {
+        let (changes, continuation) = AsyncStream<Bool>.makeStream()
+        var iterator = changes.makeAsyncIterator()
+        let server = StageServer(queue: DispatchQueue(label: "test.stage"), accepts: { _ in true },
+                                 onChange: { continuation.yield($0) }, makeClient: { _ in UUID() })
+        defer { server.stop() }
+        try server.start(at: socket)
+        try server.start(at: socket)
+        let first = try Stage(socket)
+        #expect(await iterator.next() == true)
+        let client = try #require(server.client)
+        server.stop()
+        #expect(server.client == nil)
+        server.stop()
+        try server.start(at: socket)
+        let second = try Stage(socket)
+        defer { withExtendedLifetime(second) {} }
+        #expect(await iterator.next() == false)
+        #expect(await iterator.next() == true)
+        #expect(try #require(server.client) != client)
+        #expect(first.packet() == nil)
+    }
+
+    @Test func aSecondServerCannotTakeOverALiveSocket() throws {
+        let (original, _) = try feed()
+        defer { original.stop() }
+        #expect(throws: POSIXError(.EADDRINUSE)) { try feed() }
+        _ = try Stage(socket)
+    }
+
+    @Test func unexpectedInputEndsTheOneWayStream() async throws {
+        var (feed, changes) = try feed()
+        defer { feed.stop() }
+        let stage = try Stage(socket)
+        #expect(await changes.next() == true)
+        var byte: UInt8 = 1
+        try #require(Darwin.write(stage.descriptor, &byte, 1) == 1)
+        var pending = pollfd(fd: stage.descriptor, events: Int16(POLLIN), revents: 0)
+        try #require(Darwin.poll(&pending, 1, 2_000) > 0)
+        #expect(stage.packet() == nil)
+        #expect(await changes.next() == false)
+    }
+
+    @Test func releasingAConnectionClosesItsDescriptorEvenWhenThePeerRemainsOpen() throws {
+        var pair: [Int32] = [-1, -1]
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
+        defer { Darwin.close(pair[1]) }
+        let ended = DispatchSemaphore(value: 0)
+        _ = StageConnection(pair[0], queue: DispatchQueue(label: "test.connection")) { ended.signal() }
+        try #require(ended.wait(timeout: .now() + 2) == .success)
+        var byte: UInt8 = 0
+        #expect(Darwin.recv(pair[1], &byte, 1, MSG_DONTWAIT) == 0)
+    }
+
+    @Test func startupDoesNotEraseAnUnrelatedFile() throws {
+        let original = Data("unrelated".utf8)
+        try original.write(to: socket)
+        defer { try? FileManager.default.removeItem(at: socket) }
+        #expect(throws: POSIXError.self) { try feed() }
+        #expect(try Data(contentsOf: socket) == original)
+    }
+
+    @Test func shutdownDoesNotRemoveAReplacementAtTheSamePath() throws {
+        let (feed, _) = try feed()
+        defer { try? FileManager.default.removeItem(at: socket) }
+        try FileManager.default.removeItem(at: socket)
+        let original = Data("replacement".utf8)
+        try original.write(to: socket)
+        feed.stop()
+        #expect(try Data(contentsOf: socket) == original)
     }
 
     @Test func aFigureThatFollowsTheFaceStartsTheCameraAndSeesNoRoom() async throws {

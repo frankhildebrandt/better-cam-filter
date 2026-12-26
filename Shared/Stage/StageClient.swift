@@ -3,7 +3,7 @@ import CoreVideo
 import Foundation
 import os
 
-/// One connected stage with an encoder of its own. Everything except `reserve()` is confined to `queue`.
+/// The composition queue submits frames. The stage queue delivers encoded packets.
 final class StageClient: @unchecked Sendable {
     /// Later frames are dropped before compression, so a slow stage never breaks the chain of delta frames.
     private static let limit = 2
@@ -13,6 +13,7 @@ final class StageClient: @unchecked Sendable {
     private let queue: DispatchQueue
     private let waiting = OSAllocatedUnfairLock(initialState: 0)
     private var setup: Data?
+    private let keyGeneration = OSAllocatedUnfairLock<UInt64?>(initialState: nil)
 
     init(_ connection: StageConnection, queue: DispatchQueue) throws {
         self.connection = connection
@@ -33,19 +34,24 @@ final class StageClient: @unchecked Sendable {
     func release() { waiting.withLock { $0 -= 1 } }
 
     /// Compress and send a frame with a claimed place.
-    func send(_ buffer: CVPixelBuffer, at time: CMTime) {
-        encoder.encode(buffer, at: time) { [weak self, queue] frame in
-            queue.async { [weak self] in self?.deliver(frame) }
+    func send(_ buffer: CVPixelBuffer, at time: CMTime, permit: PrivacyOutputGate.Permit) {
+        guard permit.isCurrent else { release(); return }
+        // Request another key frame if the encoder dropped the first one after a privacy change.
+        let forceKeyFrame = keyGeneration.withLock { $0 != permit.generation }
+        encoder.encode(buffer, at: time, forceKeyFrame: forceKeyFrame) { [weak self, queue] frame in
+            queue.async { [weak self] in self?.deliver(frame, permit: permit) }
         }
     }
 
-    private func deliver(_ frame: EncodedStageFrame?) {
+    private func deliver(_ frame: EncodedStageFrame?, permit: PrivacyOutputGate.Permit) {
         defer { release() }
-        guard let frame else { return }
+        guard let frame, permit.isCurrent else { return }
+        guard frame.isKey || keyGeneration.withLock({ $0 == permit.generation }) else { return }
         if frame.setup != setup {
+            guard connection.write(StagePacket.setup(frame.setup).encoded, permit: permit) else { return }
             setup = frame.setup
-            connection.write(StagePacket.setup(frame.setup).encoded)
         }
-        connection.write(StagePacket.frame(frame.data, isKey: frame.isKey).encoded)
+        if frame.isKey { keyGeneration.withLock { $0 = permit.generation } }
+        connection.write(StagePacket.frame(frame.data, isKey: frame.isKey).encoded, permit: permit)
     }
 }

@@ -40,7 +40,7 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.device.camera: true
         com.apple.security.network.client: true
-        com.apple.security.files.user-selected.read-only: true
+        com.apple.security.files.user-selected.read-write: true
         com.apple.developer.system-extension.install: true
         com.apple.security.application-groups: ['$(TeamIdentifierPrefix)de.bettercam.camera']
     settings:
@@ -69,6 +69,8 @@ targets:
       path: Config/CodexServer-Info.plist
       properties:
         CFBundleDisplayName: BetterCam Codex Server
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         XPCService:
           ServiceType: Application
           RunLoopType: NSRunLoop
@@ -83,7 +85,7 @@ targets:
     sources:
       - CameraExtension
       - path: Shared
-        excludes: [Stage, Face, Segmentation, Gestures, Reactions, GestureReactionPlayback.swift, GestureSettingsStore.swift, ForegroundSegmenter.swift, KeepMask.swift, AccessoryMaskRefiner.swift, AccessoryRegions.swift, AccessoryTemporalFilter.swift, AccessoryMotionSupport.swift, AccessorySceneHistory.swift, PixelComponents.swift]
+        excludes: [Stage, Face, Scenes, Segmentation, Gestures, Reactions, GestureReactionPlayback.swift, GestureSettingsStore.swift, ForegroundSegmenter.swift, KeepMask.swift, AccessoryMaskRefiner.swift, AccessoryRegions.swift, AccessoryTemporalFilter.swift, AccessoryMotionSupport.swift, AccessorySceneHistory.swift, PixelComponents.swift]
     info:
       path: Config/Camera-Info.plist
       properties:

@@ -29,27 +29,21 @@ enum AccessoryRegions {
         let slender: Bool
         let touchesTop: Bool
 
-        init?(_ pixels: [Int], material: UInt8, width: Int, count: Int) {
-            guard pixels.count >= 4 else { return nil }
-            if material == highlight && pixels.count > max(4, count / 500) { return nil }
-            var left = width, right = 0, top = Int.max, bottom = 0
-            for pixel in pixels {
-                let x = pixel % width, y = pixel / width
-                left = min(left, x)
-                right = max(right, x)
-                top = min(top, y)
-                bottom = max(bottom, y)
-            }
+        init?(_ region: PixelComponents.Region, width: Int, count: Int) {
+            let material = region.label
+            guard region.count >= 4 else { return nil }
+            if material == highlight && region.count > max(4, count / 500) { return nil }
+            let (left, right, top, bottom) = region.bounds
             let length = max(right - left + 1, bottom - top + 1)
-            slender = Double(pixels.count) / Double(length) <= max(2, Double(width) * 0.014)
+            slender = Double(region.count) / Double(length) <= max(2, Double(width) * 0.014)
             if material == dark {
-                guard pixels.count >= max(4, count / 500) || (length >= max(8, width / 25) && slender) else { return nil }
+                guard region.count >= max(4, count / 500) || (length >= max(8, width / 25) && slender) else { return nil }
             } else if material == highlight {
                 guard length <= max(3, width / 20) else { return nil }
             } else {
                 guard slender && (material != midtone || length <= width / 6) else { return nil }
             }
-            self.pixels = pixels
+            self.pixels = region.pixels
             self.material = material
             touchesTop = top < 2
         }
@@ -94,11 +88,15 @@ enum AccessoryRegions {
         guard let first = alpha.firstIndex(where: { $0 > 200 }), let last = alpha.lastIndex(where: { $0 > 200 })
         else { return empty }
         let top = first / width, bottom = last / width
-        let personArea = alpha[first...last].count(where: { $0 > 200 })
         let categories = (0..<count).map { AccessoryMaterial.category(rgba, at: $0 * 4) }
-        let candidates = PixelComponents.regions(categories, width: width, height: height).compactMap {
-            Candidate($0, material: categories[$0[0]], width: width, count: count)
+        var candidates = [Candidate]()
+        PixelComponents.forEachRegion(categories, width: width, height: height) { region in
+            if let candidate = Candidate(region, width: width, count: count) { candidates.append(candidate) }
         }
+        // Only a dark or colored component can attach in the first pass.
+        guard candidates.contains(where: { $0.material < midtone }) else { return empty }
+        let attachable = candidates.count(where: { $0.material != highlight })
+        let personArea = alpha[first...last].count(where: { $0 > 200 })
         let torsoStart = top + (bottom - top) * 55 / 100
         var result = alpha
         var evidence = empty.evidence
@@ -110,29 +108,36 @@ enum AccessoryRegions {
         let reach = min(254, max(2, Int((Double(width) * 0.025).rounded())))
         // Each pass can cross one material boundary, e.g. boom, plug, cable.
         let maxPasses = 4
+        let requiredSupport = max(2, width / 100)
         for pass in 0..<maxPasses {
             let proximity = distances(from: anchors, width: width, height: height, reach: reach)
             let previousCount = accepted.count
-            for (identifier, candidate) in candidates.enumerated() where !accepted.contains(identifier) {
-                guard candidate.material != highlight, pass < 2 || candidate.slender else { continue }
+            nextCandidate: for (identifier, candidate) in candidates.enumerated() where !accepted.contains(identifier) {
+                guard candidate.material != highlight, pass > 0 || candidate.material != midtone,
+                      pass < 2 || candidate.slender else { continue }
                 let region = candidate.pixels
-                let added = region.filter { alpha[$0] < 128 && result[$0] < 128 }
-                guard added.count <= min(count / 5, remaining),
-                      !added.contains(where: { $0 / width < 2 }) else { continue }
-                guard let contact = region.min(by: { proximity.distance[$0] < proximity.distance[$1] }),
-                      Int(proximity.distance[contact]) <= reach else { continue }
+                let limit = min(count / 5, remaining)
+                var added = 0, support = 0, contact = region[0]
+                // Count additions and nearby pixels in one pass. Keep the first nearest
+                // contact in scan order so the bridge to the person stays identical.
+                for pixel in region {
+                    if result[pixel] < 128 {
+                        guard added < limit, pixel >= width * 2 else { continue nextCandidate }
+                        added += 1
+                    }
+                    if proximity.distance[pixel] < proximity.distance[contact] { contact = pixel }
+                    if Int(proximity.distance[pixel]) <= reach { support += 1 }
+                }
+                guard support >= requiredSupport else { continue }
                 // Gray highlights can complete an attached barrel. A nearby patch
                 // of wall must not become an independent accessory.
                 if candidate.material == midtone {
-                    guard pass > 0, proximity.distance[contact] <= 1,
+                    guard proximity.distance[contact] <= 1,
                           touchesHardware(region, categories: categories, evidence: evidence, width: width, height: height)
                     else { continue }
                 }
-                let requiredSupport = max(2, width / 100)
-                let support = region.lazy.filter { Int(proximity.distance[$0]) <= reach }.prefix(requiredSupport).count
-                guard support >= requiredSupport else { continue }
                 accepted.insert(identifier)
-                remaining -= added.count
+                remaining -= added
                 // A small, torso-anchored component can be the capsule all the way up
                 // to the mouth, including when Vision puts it inside the person mask.
                 // Keep the upper part of a body-sized component out of the history.
@@ -155,7 +160,7 @@ enum AccessoryRegions {
                            evidence: &evidence, original: alpha, remaining: &remaining, width: width, height: height)
                 }
             }
-            if accepted.count == previousCount || accepted.count == candidates.count { break }
+            if accepted.count == previousCount || accepted.count == attachable { break }
         }
         // A specular reflection can be almost white. Complete only compact islands
         // enclosed by accepted hardware, leaving the gaps between separate rails open.

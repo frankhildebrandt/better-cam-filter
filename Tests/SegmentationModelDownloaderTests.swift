@@ -11,14 +11,45 @@ struct SegmentationModelDownloaderTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let bytes = content
         let downloader = SegmentationModelDownloader(temporaryRoot: root) { source, destination, progress in
-            progress(0.5)
+            try progress(Int64(bytes.count / 2))
+            try progress(Int64(bytes.count))
             try bytes.write(to: destination)
             return response(source)
         }
-        let file = try await downloader.download(model()) { _ in }
+        let (updates, reporter) = AsyncStream<Double>.makeStream()
+        let file = try await downloader.download(model()) { reporter.yield($0) }
+        reporter.finish()
+        let fractions = await updates.reduce(into: [Double]()) { $0.append($1) }
+        #expect(fractions == [0, 0.5, 0.99, 1])
         #expect(try Data(contentsOf: file) == content)
         #expect(file.lastPathComponent == "Foreground.mlmodel")
         #expect(file.deletingLastPathComponent().deletingLastPathComponent() == root)
+    }
+
+    @Test func oversizedTransferStopsBeforeStagingTheRestOfTheResponse() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let count = model().byteCount
+        let downloader = SegmentationModelDownloader(temporaryRoot: root) { source, destination, progress in
+            try Data("partial".utf8).write(to: destination)
+            try progress(count + 1)
+            Issue.record("The transfer must stop as soon as the catalog size is exceeded")
+            return response(source)
+        }
+        await #expect(throws: SegmentationDownloadError.self) { try await downloader.download(model()) { _ in } }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
+    @Test func insecureRedirectCannotSupplyEvenAValidModel() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bytes = content
+        let downloader = SegmentationModelDownloader(temporaryRoot: root) { _, destination, _ in
+            try bytes.write(to: destination)
+            return response(URL(string: "http://models.example/model")!)
+        }
+        await #expect(throws: SegmentationDownloadError.self) { try await downloader.download(model()) { _ in } }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     }
 
     @Test(arguments: [404, 500])
@@ -87,7 +118,8 @@ struct SegmentationModelDownloaderTests {
             Issue.record("Invalid catalog entries must not start a transfer")
             throw CancellationError()
         }
-        for entry in [model(url: URL(string: "http://models.example/model")!), model(fileName: "../escape.mlmodel")] {
+        for entry in [model(url: URL(string: "http://models.example/model")!), model(url: URL(string: "https:///model")!),
+                      model(fileName: "../escape.mlmodel")] {
             await #expect(throws: SegmentationDownloadError.self) { try await downloader.download(entry) { _ in } }
         }
     }
