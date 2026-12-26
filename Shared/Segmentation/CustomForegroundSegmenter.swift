@@ -62,11 +62,10 @@ final class CustomForegroundSegmenter {
     }
 
     /// Validate the declared interface and a real prediction before an imported model becomes active.
-    static func validate(modelURL: URL) throws {
-        let segmenter = try CustomForegroundSegmenter(modelURL: modelURL)
-        let image = CIImage(color: .black).cropped(to: CGRect(
-            x: 0, y: 0, width: segmenter.input.pixelsWide, height: segmenter.input.pixelsHigh
-        ))
+    static func validate(modelURL: URL, settings: ModelInferenceSettings = .init()) throws {
+        let segmenter = try CustomForegroundSegmenter(modelURL: modelURL, settings: settings)
+        // A camera-shaped input also exercises the configured crop or padding for square models.
+        let image = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 640, height: 360))
         _ = try segmenter.mask(for: image)
     }
 

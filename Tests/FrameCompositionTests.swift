@@ -3,6 +3,14 @@ import Testing
 @testable import BetterCamCore
 
 struct FrameCompositionTests {
+    @Test func matchingGeometryAndEmptyReactionsReuseTheImage() {
+        let bounds = CGRect(x: 12, y: -16, width: 1280, height: 720)
+        let frame = CIImage(color: .red).cropped(to: bounds)
+        #expect(FrameComposition.aspectFill(frame, in: bounds) === frame)
+        #expect(FrameComposition.alignMask(frame, to: bounds) === frame)
+        #expect(FrameComposition.compositeReactions(over: frame, foreground: nil, background: nil, personMask: nil) === frame)
+    }
+
     @Test func squareVisionMaskKeepsNormalizedVerticalPositionInWidescreenVideo() {
         let black = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
         let mask = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 3, width: 4, height: 1))

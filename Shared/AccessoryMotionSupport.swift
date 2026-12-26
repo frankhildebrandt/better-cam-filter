@@ -15,11 +15,12 @@ enum AccessoryMotionSupport {
         var distance = [Int](repeating: -1, count: evidence.count)
         var source = [Int](repeating: -1, count: evidence.count)
         let reach = max(2, width / 50)
-        for region in PixelComponents.regions(labels, width: width, height: height) {
-            var anchors = region.filter { pixel in
+        PixelComponents.forEachRegion(labels, width: width, height: height) { region in
+            guard region.count >= 2 else { return }
+            var anchors = region.runs.joined().filter { pixel in
                 confirmed[pixel] && matches(colors, pixel, rgba, pixel, tolerance: 40)
             }
-            guard anchors.count >= 2, anchors.count * 5 >= region.count * 2 else { continue }
+            guard anchors.count >= 2, anchors.count * 5 >= region.count * 2 else { return }
             for pixel in anchors { distance[pixel] = 0; source[pixel] = pixel }
             var cursor = 0
             while cursor < anchors.count {
@@ -54,11 +55,12 @@ enum AccessoryMotionSupport {
             UInt8(confirmed[pixel] && evidence[pixel] <= 200 && !matches(colors, pixel, rgba, pixel, tolerance: 60) ? 1 : 0)
         }
         let radius = max(2, width / 85)
-        for strip in PixelComponents.regions(lost, width: width, height: height) where strip.count >= 6 {
-            let xs = strip.map { $0 % width }, ys = strip.map { $0 / width }
-            let left = xs.min()!, right = xs.max()!, top = ys.min()!, bottom = ys.max()!
+        PixelComponents.forEachRegion(lost, width: width, height: height) { region in
+            guard region.count >= 6 else { return }
+            let (left, right, top, bottom) = region.bounds
             let span = max(right - left, bottom - top) + 1
-            guard span >= max(6, width / 50), strip.count <= span * max(2, width / 100) else { continue }
+            guard span >= max(6, width / 50), region.count <= span * max(2, width / 100) else { return }
+            let strip = region.pixels
             let samples = stride(from: 0, to: strip.count, by: max(1, (strip.count + 23) / 24)).map { strip[$0] }
             var bestScore = 0, bestDistance = Int.max, bestOffset = 0
             for dy in max(-top, -radius)...min(height - 1 - bottom, radius) {
@@ -76,7 +78,7 @@ enum AccessoryMotionSupport {
                     }
                 }
             }
-            guard bestScore * 4 >= samples.count * 3 else { continue }
+            guard bestScore * 4 >= samples.count * 3 else { return }
             for source in strip {
                 let target = source + bestOffset
                 if evidence[target] > 200 && !confirmed[target] && matches(colors, source, rgba, target, tolerance: 32) {

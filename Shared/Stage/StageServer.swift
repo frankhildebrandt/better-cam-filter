@@ -32,14 +32,22 @@ final class StageServer<Client: Sendable>: @unchecked Sendable {
 
     func start(at socket: URL) throws {
         try queue.sync {
-            listener = try StageListener(socket, queue: queue) { [weak self] in self?.connect($0) }
+            guard listener?.isListening(at: socket) != true else { return }
+            listener = try StageListener(socket, queue: queue) { [weak self] descriptor in
+                guard let self else { Darwin.close(descriptor); return }
+                self.connect(descriptor)
+            }
         }
     }
 
     func stop() {
         queue.sync {
             listener = nil
-            guest.withLock { $0 }?.connection.close()
+            if let current = guest.withLock({ $0 }) {
+                current.connection.close()
+                // Invalidate immediately. The reader's cancellation handler runs later.
+                ended(current.identity)
+            }
         }
     }
 

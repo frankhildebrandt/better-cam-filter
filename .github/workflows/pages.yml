@@ -43,8 +43,10 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - name: Install locked dependencies
         run: npm ci
-      - name: Synchronize documentation from README
-        run: npm run docs:sync
+      - name: Verify generated documentation matches README
+        run: |
+          npm run docs:sync
+          git diff --exit-code -- src/pages/docs
       - name: Check Astro and TypeScript
         run: npm run check
       - name: Build pages, assets and verify local links

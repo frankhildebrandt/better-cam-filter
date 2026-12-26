@@ -28,11 +28,12 @@ final class StageEncoder {
     }
 
     /// The completion runs on a VideoToolbox thread. It receives nil if the frame was dropped or failed.
-    func encode(_ buffer: CVPixelBuffer, at time: CMTime,
+    func encode(_ buffer: CVPixelBuffer, at time: CMTime, forceKeyFrame: Bool,
                 completion: @escaping @Sendable (EncodedStageFrame?) -> Void) {
+        let options = forceKeyFrame ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         let status = VTCompressionSessionEncodeFrame(
             session, imageBuffer: buffer, presentationTimeStamp: time, duration: .invalid,
-            frameProperties: nil, infoFlagsOut: nil
+            frameProperties: options, infoFlagsOut: nil
         ) { status, _, sample in completion(status == noErr ? sample.flatMap(EncodedStageFrame.init) : nil) }
         if status != noErr { completion(nil) }
     }

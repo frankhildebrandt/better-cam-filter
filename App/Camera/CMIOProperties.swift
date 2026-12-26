@@ -21,11 +21,18 @@ enum CMIOProperties {
         var property = address(selector)
         var size: UInt32 = 0
         try VideoBuffers.check(CMIOObjectGetPropertyDataSize(object, &property, 0, nil, &size))
-        var values = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
+        guard size > 0 else { return [] }
+        let stride = UInt32(MemoryLayout<CMIOObjectID>.stride)
+        guard size.isMultiple(of: stride) else { throw VideoError.status(-50) }
+        var values = [CMIOObjectID](repeating: 0, count: Int(size / stride))
+        var bytesRead: UInt32 = 0
         try values.withUnsafeMutableBytes { bytes in
             guard let base = bytes.baseAddress else { return }
-            try VideoBuffers.check(CMIOObjectGetPropertyData(object, &property, 0, nil, size, &size, base))
+            try VideoBuffers.check(CMIOObjectGetPropertyData(object, &property, 0, nil, size, &bytesRead, base))
         }
+        // The device or stream list may have shrunk after the size query.
+        guard bytesRead <= size, bytesRead.isMultiple(of: stride) else { throw VideoError.status(-50) }
+        values.removeLast(Int((size - bytesRead) / stride))
         return values
     }
 
@@ -58,8 +65,10 @@ enum CMIOProperties {
               }) else { throw VideoError.unsupportedOutput }
         var selected = Unmanaged.passUnretained(format).toOpaque()
         property = address(CMIOObjectPropertySelector(kCMIOStreamPropertyFormatDescription))
-        try VideoBuffers.check(CMIOObjectSetPropertyData(stream, &property, 0, nil,
-                                                       UInt32(MemoryLayout<UnsafeMutableRawPointer>.size), &selected))
+        try withExtendedLifetime(format) {
+            try VideoBuffers.check(CMIOObjectSetPropertyData(stream, &property, 0, nil,
+                                                           UInt32(MemoryLayout<UnsafeMutableRawPointer>.size), &selected))
+        }
         var rate = Double(configuration.frameRate)
         property = address(CMIOObjectPropertySelector(kCMIOStreamPropertyFrameRate))
         try VideoBuffers.check(CMIOObjectSetPropertyData(stream, &property, 0, nil,

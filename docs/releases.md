@@ -5,8 +5,9 @@
 vorhandenen Release-Tag erneut starten. Tags heißen `vX.Y.Z`, optional etwa
 `v0.8.0-beta.1`. Der Tag muss den Workflow und `Tools/ci` enthalten.
 
-Der Workflow testet, baut ein Universal-Archiv für Apple Silicon und Intel,
-signiert App, Kameraerweiterung und XPC-Dienst, lädt das signierte ZIP zu Apple
+Der Workflow checkt den angegebenen Tag aus, testet und baut ein Universal-Archiv.
+Er prüft Signaturen und beide Architekturen (Apple Silicon und Intel) von App,
+Kameraerweiterung und XPC-Dienst, lädt das signierte ZIP zu Apple
 und wartet auf **Accepted**. Danach heftet er das Ticket an und prüft Ticket,
 Signaturen, Gatekeeper und die Notarisierung der Kameraerweiterung ausdrücklich.
 Erst dann werden `BetterCam-<tag>-macos-universal.zip` und `SHA256SUMS.txt` am
@@ -15,6 +16,9 @@ bestehenden Release angehängt. Der Build veröffentlicht keine neuen Releases.
 Die Marketing-Version kommt vom Tag (ohne Prerelease-Suffix), die Buildnummer ist
 `CURRENT_PROJECT_VERSION` aus `project.yml` plus GitHub-Runnummer. Dadurch liegt
 der erste CI-Build über dem lokalen Build und folgende Releases steigen weiter.
+Der reguläre CI-Build prüft schon ohne Signierung die Architekturen und die
+Übereinstimmung der Versionsnummern aller drei Komponenten. Vor der Notarisierung
+vergleicht `Tools/ci/verify_bundle.sh` zusätzlich mit den Werten des Releases.
 Neue Release-Tags sollen den Projekt-Buildzähler nicht zurücksetzen.
 
 Der Runner ist `macos-15` mit Xcode 26.2. Actions sind auf Commits gepinnt;

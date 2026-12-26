@@ -6,6 +6,14 @@ struct AccessoryTemporalFilterTests {
     private let height = 10
     private let accessory = 56
 
+    @Test func overflowingDimensionsClearConfirmationWithoutTrapping() {
+        let filter = confirmedFilter()
+        let result = filter.filter([255], person: [255], rgba: [0, 0, 0, 255],
+                                   width: Int.max, height: 2, time: 0.15)
+        #expect(result == [0])
+        #expect(frame(filter, candidate: true, time: 0.19)[accessory] == 0)
+    }
+
     @Test func oneFrameBackgroundFlashIsNeverAdmitted() {
         let filter = AccessoryTemporalFilter()
         #expect(frame(filter, candidate: false, time: 0)[accessory] == 0)

@@ -1,7 +1,6 @@
 import AppKit
 import AVFoundation
 import Combine
-import UniformTypeIdentifiers
 
 struct CameraChoice: Identifiable {
     let id: String
@@ -10,10 +9,14 @@ struct CameraChoice: Identifiable {
 
 @MainActor
 final class CameraModel: ObservableObject {
-    @Published private(set) var cameras: [CameraChoice] = []
-    @Published var selectedCameraID = UserDefaults.standard.string(forKey: "selectedCameraID") ?? "" {
+    private let defaults: UserDefaults
+    private let suppliedSession: (any CameraSession)?
+    private var session: any CameraSession { suppliedSession ?? engine }
+    private let sessionMonitor = CameraSessionMonitor()
+    @Published private(set) var cameras: [CameraChoice]
+    @Published var selectedCameraID: String {
         didSet {
-            UserDefaults.standard.set(selectedCameraID, forKey: "selectedCameraID")
+            defaults.set(selectedCameraID, forKey: "selectedCameraID")
             if oldValue != selectedCameraID { clearKeepStrokes() }
         }
     }
@@ -29,21 +32,71 @@ final class CameraModel: ObservableObject {
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var detectedGesture: GestureKind?
     @Published private(set) var gestureError: String?
-    @Published var gestureConfiguration = GestureSettingsStore.load() {
+    @Published var rehearsingGestures = false {
         didSet {
-            GestureSettingsStore.save(gestureConfiguration)
+            engine.setGestureRehearsal(rehearsingGestures)
+            detectedGesture = nil
+            gestureError = nil
+        }
+    }
+    @Published var automaticPrivacy: Bool {
+        didSet {
+            defaults.set(automaticPrivacy, forKey: "automaticPrivacy")
+            updatePrivacy()
+        }
+    }
+    @Published var absenceDelay: AbsenceDelay {
+        didSet {
+            defaults.set(absenceDelay.rawValue, forKey: "absenceDelay")
+            updatePrivacy()
+        }
+    }
+    @Published private(set) var privacy: CameraPrivacy = .off
+    private var privacyRevision: UInt64 = 0
+    @Published var adaptivePowerSaving: Bool {
+        didSet {
+            defaults.set(adaptivePowerSaving, forKey: "adaptivePowerSaving")
+            engine.setAdaptive(adaptivePowerSaving)
+            if !adaptivePowerSaving { quality = .full }
+        }
+    }
+    @Published private(set) var quality: CaptureQuality = .full
+    @Published var gestureConfiguration: GestureConfiguration {
+        didSet {
+            GestureSettingsStore.save(gestureConfiguration, to: defaults)
             engine.setGestureConfiguration(gestureConfiguration)
             detectedGesture = nil
             gestureError = nil
         }
     }
-    @Published private var storedOutputConfiguration: OutputConfiguration = {
-        guard let data = UserDefaults.standard.data(forKey: "outputConfiguration"),
-              let saved = try? JSONDecoder().decode(OutputConfiguration.self, from: data) else {
-            return OutputConfiguration()
+    @Published private var storedOutputConfiguration: OutputConfiguration
+
+    init(defaults: UserDefaults = .standard, cameras: [CameraChoice] = [], session: (any CameraSession)? = nil) {
+        self.defaults = defaults
+        suppliedSession = session
+        self.cameras = cameras
+        selectedCameraID = defaults.string(forKey: "selectedCameraID") ?? cameras.first?.id ?? ""
+        gestureConfiguration = GestureSettingsStore.load(from: defaults)
+        previewMask = defaults.bool(forKey: "previewMask")
+        automaticPrivacy = defaults.bool(forKey: "automaticPrivacy")
+        absenceDelay = (defaults.object(forKey: "absenceDelay") as? Int).flatMap(AbsenceDelay.init) ?? .normal
+        adaptivePowerSaving = defaults.bool(forKey: "adaptivePowerSaving")
+        storedOutputConfiguration = defaults.data(forKey: "outputConfiguration").flatMap {
+            try? JSONDecoder().decode(OutputConfiguration.self, from: $0)
+        }?.sanitized ?? OutputConfiguration()
+    }
+
+    private func updatePrivacy() {
+        privacy = automaticPrivacy ? .checking : .off
+        if automaticPrivacy {
+            preview = nil
+            outputPreview = nil
+            isEditingKeepMask = false
         }
-        return saved.sanitized
-    }()
+        privacyRevision &+= 1
+        engine.setPrivacy(PrivacyPolicy(delay: automaticPrivacy ? absenceDelay : nil, revision: privacyRevision))
+    }
+
     var outputConfiguration: OutputConfiguration {
         get { storedOutputConfiguration }
         set {
@@ -52,15 +105,15 @@ final class CameraModel: ObservableObject {
             guard configuration != storedOutputConfiguration else { return }
             storedOutputConfiguration = configuration
             if let data = try? JSONEncoder().encode(configuration) {
-                UserDefaults.standard.set(data, forKey: "outputConfiguration")
+                defaults.set(data, forKey: "outputConfiguration")
             }
         }
     }
     @Published private(set) var keepStrokes: [KeepStroke] = []
     @Published var brushRadius = 0.025
-    @Published var previewMask = UserDefaults.standard.bool(forKey: "previewMask") {
+    @Published var previewMask: Bool {
         didSet {
-            UserDefaults.standard.set(previewMask, forKey: "previewMask")
+            defaults.set(previewMask, forKey: "previewMask")
             engine.setPreviewMask(previewMask)
         }
     }
@@ -68,8 +121,11 @@ final class CameraModel: ObservableObject {
         didSet { engine.setPreviewOriginal(isEditingKeepMask) }
     }
     private var backgroundImage: CGImage?
+    /// Marks every selection, including reselecting the same image or toggling the filter.
+    private(set) var backgroundRevision: UInt64 = 0
     @Published var backgroundEnabled = false {
         didSet {
+            backgroundRevision &+= 1
             engine.setBackground(backgroundEnabled ? backgroundImage : nil)
             if !backgroundEnabled { isEditingKeepMask = false }
         }
@@ -82,6 +138,7 @@ final class CameraModel: ObservableObject {
     @Published private(set) var stageIsActive = false
     /// A figure in HyprAvatar follows the face.
     @Published private(set) var faceIsActive = false
+    @Published private(set) var stageError: String?
     private var automaticStartSuppressed = false
     private var isShuttingDown = false
     private lazy var demand = VirtualCameraDemand { [weak self] active in
@@ -107,17 +164,19 @@ final class CameraModel: ObservableObject {
     }
 
     private lazy var engine = CaptureEngine(stage: stage, face: face) { [weak self] update in
-        Task { @MainActor [weak self] in
-            guard let self, self.isRunning else { return }
-            self.preview = update.preview
-            self.outputPreview = update.outputPreview
-            self.outputConnected = update.outputConnected
-            self.error = update.error
-            self.inputResolution = update.inputResolution
-            self.framesPerSecond = update.framesPerSecond
-            self.detectedGesture = update.detectedGesture
-            self.gestureError = update.gestureError
-        }
+        guard let self, self.isRunning, update.permit.isCurrent else { return }
+        // @Published emits even for unchanged values. Most frames only change a visible image.
+        if self.preview !== update.preview { self.preview = update.preview }
+        if self.outputPreview !== update.outputPreview { self.outputPreview = update.outputPreview }
+        if self.outputConnected != update.outputConnected { self.outputConnected = update.outputConnected }
+        if self.error != update.error { self.error = update.error }
+        if self.inputResolution != update.inputResolution { self.inputResolution = update.inputResolution }
+        if self.framesPerSecond != update.framesPerSecond { self.framesPerSecond = update.framesPerSecond }
+        if self.detectedGesture != update.detectedGesture { self.detectedGesture = update.detectedGesture }
+        if self.gestureError != update.gestureError { self.gestureError = update.gestureError }
+        if self.privacy != update.privacy { self.privacy = update.privacy }
+        if update.privacy.coversCamera && self.isEditingKeepMask { self.isEditingKeepMask = false }
+        if self.quality != update.quality { self.quality = update.quality }
     }
 
     func observeCameraUsage() {
@@ -128,25 +187,35 @@ final class CameraModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshCameras() }
             .store(in: &observations)
-        notifications.publisher(for: AVCaptureSession.runtimeErrorNotification, object: engine.captureSession)
+        observeSessionErrors()
+        demand.start()
+        startStage(pictures: CameraConfiguration.stageSocket, movements: CameraConfiguration.faceSocket)
+    }
+
+    func observeSessionErrors() {
+        NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification, object: session.notificationSource)
+            .compactMap { @Sendable [sessionMonitor] _ in sessionMonitor.recordError() }
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.stop()
-                self?.error = "Die Kamera wurde unterbrochen. Bitte erneut starten."
+            .sink { [weak self] id in
+                guard let self, self.sessionMonitor.isCurrent(id) else { return }
+                self.stop()
+                self.error = "Die Kamera wurde unterbrochen. Bitte erneut starten."
             }
             .store(in: &observations)
-        demand.start()
-        startStage()
     }
 
     /// Without its app group, as in an unsigned build, BetterCam simply has no connection to the stage.
-    private func startStage() {
-        guard let pictures = CameraConfiguration.stageSocket, let movements = CameraConfiguration.faceSocket else { return }
-        do {
-            try stage.start(at: pictures)
-            try face.start(at: movements)
+    func startStage(pictures: URL?, movements: URL?) {
+        var failures: [String] = []
+        if let pictures {
+            do { try stage.start(at: pictures) }
+            catch { failures.append("HyprAvatar-Bühne nicht verfügbar. \(error.localizedDescription)") }
         }
-        catch { self.error = "Die Verbindung zur HyprAvatar-Bühne ist nicht verfügbar: \(error.localizedDescription)" }
+        if let movements {
+            do { try face.start(at: movements) }
+            catch { failures.append("HyprAvatar-Gesichtstracking nicht verfügbar. \(error.localizedDescription)") }
+        }
+        stageError = failures.isEmpty ? nil : failures.joined(separator: "\n")
     }
 
     /// Another app has started or stopped to use the picture.
@@ -183,6 +252,10 @@ final class CameraModel: ObservableObject {
     }
 
     func endPreview(_ source: PreviewSource) {
+        if source == .gestures {
+            rehearsingGestures = false
+            outputPreview = nil
+        }
         engine.setPreviewVisible(false, for: source)
         guard previewSource == source else { return }
         previewSource = nil
@@ -218,7 +291,7 @@ final class CameraModel: ObservableObject {
 
     private func startCapture() async {
         error = nil
-        let allowed = await AVCaptureDevice.requestAccess(for: .video)
+        let allowed = await session.requestAccess()
         guard wantsCapture else { return }
         guard allowed else {
             stop()
@@ -226,9 +299,12 @@ final class CameraModel: ObservableObject {
             return
         }
         do {
+            updatePrivacy()
+            engine.setAdaptive(adaptivePowerSaving)
             engine.setPreviewMask(previewMask)
             engine.setGestureConfiguration(gestureConfiguration)
-            try await engine.start(deviceID: selectedCameraID, configuration: outputConfiguration)
+            engine.setGestureRehearsal(rehearsingGestures)
+            try await sessionMonitor.start(session, deviceID: selectedCameraID, configuration: outputConfiguration)
             isRunning = true
         } catch {
             stop()
@@ -237,26 +313,18 @@ final class CameraModel: ObservableObject {
     }
 
     private func stopCapture() async {
+        sessionMonitor.invalidate()
         isRunning = false
         isEditingKeepMask = false
         preview = nil
         outputPreview = nil
         outputConnected = false
         framesPerSecond = 0
+        quality = .full
+        privacy = .off
         detectedGesture = nil
         gestureError = nil
-        await engine.stop()
-    }
-
-    func loadBackground(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let image = NSImage(contentsOf: url),
-              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            error = "Das Hintergrundbild konnte nicht geöffnet werden."
-            return
-        }
-        applyBackground(cgImage, name: url.lastPathComponent)
+        await session.stop()
     }
 
     func applyBackground(_ image: CGImage, name: String, libraryID: UUID? = nil) {
@@ -267,6 +335,73 @@ final class CameraModel: ObservableObject {
         error = nil
     }
 
+    /// Reuse a running session for same-device switches. A new source or format
+    /// requires reconfiguration, retaining the current preview demand and manual stop.
+    func applyScene(_ scene: CameraScene, image: CGImage?, validate: () throws -> Void, commit: () throws -> Void) async throws {
+        guard !isBusy, !isShuttingDown else { throw CameraSceneError.busy }
+        guard (image != nil) == (scene.backgroundID != nil) else { throw CameraSceneError.image }
+        let originalID = selectedCameraID
+        let originalOutput = outputConfiguration
+        let cameraID = scene.cameraID.isEmpty ? selectedCameraID : scene.cameraID
+        let liveSwitch = isRunning
+        let restart = liveSwitch && (cameraID != originalID || originalOutput != scene.output)
+        func checkSelection() throws {
+            try Task.checkCancellation()
+            guard !isShuttingDown else { throw CancellationError() }
+            if !cameraID.isEmpty, !cameras.contains(where: { $0.id == cameraID }) {
+                throw CameraSceneError.camera(scene.cameraName)
+            }
+            try validate()
+        }
+        try checkSelection()
+        isBusy = true
+        defer {
+            isBusy = false
+            reconcileCapture()
+        }
+        if liveSwitch { engine.beginSceneChange() }
+        do {
+            if restart {
+                // Start behind the closed output gate. No settings have been persisted yet.
+                outputConnected = false
+                try await sessionMonitor.start(session, deviceID: cameraID, configuration: scene.output)
+                try checkSelection()
+            }
+            try commit()
+        } catch {
+            if restart {
+                if wantsCapture && selectedCameraID == originalID {
+                    do { try await sessionMonitor.start(session, deviceID: originalID, configuration: originalOutput) }
+                    catch {
+                        stop()
+                        await stopCapture()
+                        self.error = "Die bisherige Kamera konnte nicht erneut gestartet werden. \(error.localizedDescription)"
+                    }
+                } else { await stopCapture() }
+            }
+            if liveSwitch { await engine.finishSceneChange() }
+            throw error
+        }
+        isEditingKeepMask = false
+        selectedCameraID = cameraID
+        if storedOutputConfiguration != scene.output {
+            storedOutputConfiguration = scene.output
+            defaults.set(try? JSONEncoder().encode(scene.output), forKey: "outputConfiguration")
+        }
+        backgroundImage = image
+        backgroundName = scene.backgroundName
+        backgroundLibraryID = scene.backgroundID
+        backgroundEnabled = image != nil
+        keepStrokes = scene.keepStrokes
+        updateKeepMask()
+        gestureConfiguration = scene.gestures
+        error = nil
+        if liveSwitch {
+            if !wantsCapture { await stopCapture() }
+            await engine.finishSceneChange()
+        }
+    }
+
     func reportError(_ message: String) { error = message }
 
     func assignReaction(_ reaction: ReactionKind?, to gesture: GestureKind) {
@@ -274,7 +409,7 @@ final class CameraModel: ObservableObject {
     }
 
     func previewReaction(for gesture: GestureKind) {
-        guard isRunning, let reaction = gestureConfiguration.reaction(for: gesture) else { return }
+        guard isRunning, !privacy.coversCamera, let reaction = gestureConfiguration.reaction(for: gesture) else { return }
         engine.previewReaction(reaction, for: gesture)
     }
 
@@ -302,6 +437,7 @@ final class CameraModel: ObservableObject {
 
     func shutdown() {
         isShuttingDown = true
+        sessionMonitor.invalidate()
         observations.removeAll()
         demand.stop()
         stage.stop()

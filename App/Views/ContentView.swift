@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @ObservedObject var camera: CameraModel
     @ObservedObject var backgrounds: BackgroundModel
+    let scenes: CameraSceneModel
     @State private var choosingBackground = false
     @State private var showingGenerator = false
     @State private var showingLibrary = false
@@ -27,6 +28,7 @@ struct ContentView: View {
                             }
                         }
                         cameraControls
+                        CameraSceneControls(model: scenes)
                         Divider()
                         BackgroundControls(camera: camera, backgrounds: backgrounds,
                                            choosingBackground: $choosingBackground, showingGenerator: $showingGenerator,
@@ -46,9 +48,12 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(camera.previewMask && camera.backgroundEnabled && !camera.isEditingKeepMask
+                        Text(camera.previewMask && camera.backgroundEnabled && !camera.isEditingKeepMask && !camera.privacy.coversCamera
                              ? "Vorschau der Maske" : "Dein Kamera-Ausgang").font(.title2.bold())
-                        Text("So wird dein Bild an andere Apps weitergegeben.")
+                        Text(camera.isRunning && camera.privacy.coversCamera ? camera.privacy.title :
+                            camera.rehearsingGestures ? "Gestentest läuft nur in den Einstellungen." :
+                            camera.isEditingKeepMask || (camera.previewMask && camera.backgroundEnabled)
+                            ? "Diese Ansicht ist nur in BetterCam sichtbar." : "So wird dein Bild an andere Apps weitergegeben.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -58,18 +63,24 @@ struct ContentView: View {
                 }
                 PreviewView(image: camera.preview, isRunning: camera.isRunning)
                     .overlay {
-                        if camera.isEditingKeepMask {
+                        if camera.isEditingKeepMask && !camera.privacy.coversCamera {
                             KeepMaskOverlay(camera: camera).clipShape(RoundedRectangle(cornerRadius: 16))
                         }
                     }
                 HStack {
                     Label(camera.outputConfiguration.summary, systemImage: "video")
                     Spacer()
+                    if camera.adaptivePowerSaving && camera.quality != .full {
+                        Label(camera.quality.title, systemImage: "leaf")
+                    }
                     Text(camera.isRunning ? "Aktuell \(camera.framesPerSecond) FPS · BetterCam" : "Ausgang: BetterCam")
                         .monospacedDigit()
                 }
                 .font(.caption).foregroundStyle(.secondary)
-                if camera.isEditingKeepMask {
+                if camera.isRunning && camera.privacy.coversCamera {
+                    Label("Die Kamera bleibt zur Erkennung deiner Rückkehr aktiv.", systemImage: "eye.slash")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if camera.isEditingKeepMask {
                     Label("Original zum Markieren · der Kamera-Ausgang bleibt gefiltert", systemImage: "paintbrush.pointed")
                         .font(.caption).foregroundStyle(.cyan)
                 } else if camera.previewMask && camera.backgroundEnabled {
@@ -78,7 +89,7 @@ struct ContentView: View {
                 } else if camera.isRunning {
                     Text("Kamera-Eingang: \(camera.inputResolution)").font(.caption).foregroundStyle(.secondary)
                 }
-                if let error = camera.error {
+                if let error = camera.error ?? camera.stageError {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.callout).foregroundStyle(.orange).textSelection(.enabled)
                 }
@@ -90,15 +101,16 @@ struct ContentView: View {
         }
         .fileImporter(isPresented: $choosingBackground, allowedContentTypes: [.image]) { result in
             switch result {
-            case .success(let url): backgrounds.importBackground(url, camera: camera)
-            case .failure(let error): camera.reportError(error.localizedDescription)
+            case .success(let url): Task { await backgrounds.importBackground(url, camera: camera) }
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled { camera.reportError(error.localizedDescription) }
             }
         }
         .sheet(isPresented: $showingGenerator) {
-            BackgroundGeneratorView(model: backgrounds, camera: camera)
+            BackgroundGeneratorView(model: backgrounds, camera: camera, scenes: scenes)
         }
         .sheet(isPresented: $showingLibrary) {
-            BackgroundLibraryView(model: backgrounds, camera: camera)
+            BackgroundLibraryView(model: backgrounds, camera: camera, scenes: scenes)
         }
         .onAppear { camera.previewAppeared(.mainWindow) }
         .onDisappear { camera.endPreview(.mainWindow) }

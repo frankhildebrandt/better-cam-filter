@@ -63,3 +63,82 @@ struct BackgroundProfileTests {
         BackgroundProfileStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
     }
 }
+
+extension BackgroundProfileTests {
+    @Test func oversizedEditRetainsStoredProfileAndFiles() throws {
+        let store = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        let item = BackgroundAssetImport(name: "Stil", data: Data([1]), fileExtension: "png")
+        let saved = try store.save(BackgroundProfile(name: "Original"), importing: [item])
+        var edited = try #require(saved.first)
+        let file = try store.assetURL(#require(edited.assets.first))
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(BackgroundReferences.maximumBytes - 1))
+        try handle.close()
+        edited.name = "Neu"
+        #expect(try store.references(edited.assets, pending: [item]).byteCount == BackgroundReferences.maximumBytes)
+        #expect(throws: BackgroundError.self) { try store.save(edited, importing: [item, item]) }
+        #expect(try store.load() == saved)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path).count == 1)
+    }
+
+    @Test func promptOmitsEmptyInstructionsAndHandlesReferences() {
+        var profile = BackgroundProfile(name: "Studio", prePrompt: "  \n")
+        let empty = profile.prompt(context: "   ")
+        #expect(empty.contains("Studio"))
+        #expect(!empty.contains("Zusätzlicher Kontext"))
+        #expect(!empty.contains("Referenzbild"))
+        #expect(!empty.contains("Feste Vorgaben"))
+        profile.assets = [BackgroundAsset(id: UUID(), name: "Vorlage", filename: "image.png")]
+        profile.prePrompt = "   Wald  "
+        let prompt = profile.prompt(context: "  Morgenlicht  ")
+        #expect(prompt.contains("Referenzbild"))
+        #expect(prompt.contains("Wald\n\n"))
+        #expect(prompt.contains("\nMorgenlicht\n"))
+    }
+
+    @Test func editsDoNotRemoveUnrelatedFilesOrSharedReferences() throws {
+        let store = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        let profile = BackgroundProfile(name: "  Studio  ")
+        let first = try #require(store.save(profile, importing: [
+            .init(name: "logo.png", data: Data([1]), fileExtension: "png")
+        ]).first)
+        #expect(first.name == "Studio")
+        let url = try store.assetURL(#require(first.assets.first))
+        let unrelated = url.deletingLastPathComponent().appendingPathComponent("unrelated.png")
+        try Data([2]).write(to: unrelated)
+        let second = BackgroundProfile(name: "Küche", assets: first.assets)
+        _ = try store.save(second, importing: [])
+        _ = try store.delete(first.id)
+        #expect(try Data(contentsOf: url) == Data([1]))
+        _ = try store.delete(second.id)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        #expect(try Data(contentsOf: unrelated) == Data([2]))
+    }
+
+    @Test func symbolicLinksCannotSubstituteOrEraseOtherFiles() throws {
+        let store = temporaryStore()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: store.directory) }
+        let other = store.directory.appendingPathComponent("Other")
+        try files.createDirectory(at: other, withIntermediateDirectories: true)
+        let outside = other.appendingPathComponent("outside.png")
+        try Data([9]).write(to: outside)
+        let assets = store.directory.appendingPathComponent("Assets")
+        try files.createSymbolicLink(at: assets, withDestinationURL: other)
+        let asset = BackgroundAsset(id: UUID(), name: "Bild", filename: "outside.png")
+        #expect(throws: BackgroundError.self) { try store.assetURL(asset) }
+        #expect(throws: BackgroundError.self) {
+            try store.save(BackgroundProfile(name: "Neu"), importing: [
+                .init(name: "test.png", data: Data([1]), fileExtension: "png")
+            ])
+        }
+        #expect(try files.contentsOfDirectory(atPath: other.path) == ["outside.png"])
+        try files.removeItem(at: assets)
+        try files.createDirectory(at: assets, withIntermediateDirectories: true)
+        try files.createSymbolicLink(at: assets.appendingPathComponent(asset.filename), withDestinationURL: outside)
+        #expect(throws: BackgroundError.self) { try store.assetURL(asset) }
+        #expect(try Data(contentsOf: outside) == Data([9]))
+    }
+}

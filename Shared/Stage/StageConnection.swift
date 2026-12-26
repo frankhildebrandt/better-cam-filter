@@ -10,15 +10,13 @@ final class StageConnection {
     init(_ descriptor: Int32, queue: DispatchQueue, onEnd: @escaping @Sendable () -> Void) {
         self.descriptor = descriptor
         var enabled: Int32 = 1
-        var patience = timeval(tv_sec: 1, tv_usec: 0)
         setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout.size(ofValue: enabled)))
-        setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &patience, socklen_t(MemoryLayout.size(ofValue: patience)))
         reader = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
         reader.setEventHandler { [reader] in
             // The stage never sends anything, so readable data can only be its end or a mistake.
             var byte: UInt8 = 0
-            let count = Darwin.read(descriptor, &byte, 1)
-            if count == 0 || (count < 0 && errno != EINTR) { reader.cancel() }
+            let count = Darwin.recv(descriptor, &byte, 1, MSG_DONTWAIT)
+            if count >= 0 || (errno != EINTR && errno != EAGAIN) { reader.cancel() }
         }
         reader.setCancelHandler {
             Darwin.close(descriptor)
@@ -28,20 +26,36 @@ final class StageConnection {
     }
 
     /// Write everything or end the connection, because half a packet would make all later ones unreadable.
-    func write(_ data: Data) {
-        guard !reader.isCancelled else { return }
-        let isComplete = data.withUnsafeBytes { bytes in
+    @discardableResult
+    func write(_ data: Data, permit: PrivacyOutputGate.Permit = .unrestricted) -> Bool {
+        guard !reader.isCancelled else { return false }
+        return data.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
-                let count = Darwin.write(descriptor, bytes.baseAddress! + offset, bytes.count - offset)
-                if count < 0, errno == EINTR { continue }
-                guard count > 0 else { return false }
+                // Never wait for a slow client while holding the camera's privacy lock.
+                let result = permit.commit {
+                    let written = Darwin.send(descriptor, bytes.baseAddress! + offset, bytes.count - offset, MSG_DONTWAIT)
+                    return (written, errno)
+                }
+                guard let (count, code) = result else {
+                    if offset > 0 { close() }
+                    return false
+                }
+                if count < 0, code == EINTR { continue }
+                if count < 0, code == EAGAIN {
+                    var writable = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+                    let ready = Darwin.poll(&writable, 1, 1000)
+                    if ready < 0 && errno == EINTR { continue }
+                    if ready > 0 && writable.revents & Int16(POLLOUT) != 0 { continue }
+                }
+                guard count > 0 else { close(); return false }
                 offset += count
             }
             return true
         }
-        if !isComplete { close() }
     }
 
     func close() { reader.cancel() }
+
+    deinit { reader.cancel() }
 }

@@ -53,6 +53,38 @@ enum VideoBuffers {
     }
 }
 
+/// One producer frame and at most one resized copy for a differently configured video client.
+/// The extension can repeat a frame at a higher cadence without scaling it again on every tick.
+struct LatestCameraFrame {
+    private var original: CVPixelBuffer?
+    private var resized: CVPixelBuffer?
+    private var receivedAt: TimeInterval = 0
+
+    mutating func receive(_ buffer: CVPixelBuffer, for format: OutputConfiguration, at time: TimeInterval) {
+        guard Self.matches(buffer, format), CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA else { return }
+        original = buffer
+        resized = nil
+        receivedAt = time
+    }
+
+    mutating func image(for format: OutputConfiguration, at time: TimeInterval,
+                        resize: (CVPixelBuffer) throws -> CVPixelBuffer) rethrows -> CVPixelBuffer? {
+        guard let original else { return nil }
+        guard time >= receivedAt, time - receivedAt < 0.5 else {
+            self = Self()
+            return nil
+        }
+        if Self.matches(original, format) { return original }
+        if let resized, Self.matches(resized, format) { return resized }
+        resized = try resize(original)
+        return resized
+    }
+
+    private static func matches(_ buffer: CVPixelBuffer, _ format: OutputConfiguration) -> Bool {
+        CVPixelBufferGetWidth(buffer) == format.width && CVPixelBufferGetHeight(buffer) == format.height
+    }
+}
+
 enum VideoError: LocalizedError {
     case allocation
     case status(OSStatus)

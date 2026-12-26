@@ -21,13 +21,14 @@ final class StageFeed: @unchecked Sendable {
     func stop() { server.stop() }
 
     /// Pack and send one frame. Without a stage, or while it is busy, the frame is skipped.
-    func send(_ foreground: CIImage, mask: CIImage, at time: CMTime, using context: CIContext) throws {
-        guard let client = server.client, client.reserve() else { return }
+    func send(_ foreground: CIImage, mask: CIImage, at time: CMTime, using context: CIContext,
+              permit: PrivacyOutputGate.Permit = .unrestricted) throws {
+        guard permit.isCurrent, let client = server.client, client.reserve() else { return }
         do {
             let buffer = try makeBuffer()
             context.render(StagePicture.pack(foreground, mask: mask), to: buffer, bounds: StagePicture.bounds,
                            colorSpace: StagePicture.colorSpace)
-            client.send(buffer, at: time)
+            client.send(buffer, at: time, permit: permit)
         } catch {
             client.release()
             throw error

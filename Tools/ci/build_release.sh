@@ -7,6 +7,7 @@ signing_root="$RUNNER_TEMP/bettercam-signing"
 archive_path="$PWD/build/release/BetterCam.xcarchive"
 app="$archive_path/Products/Applications/BetterCam.app"
 extension="$app/Contents/Library/SystemExtensions/de.bettercam.camera.systemextension"
+helper="$app/Contents/XPCServices/CodexServer.xpc"
 assets="$PWD/build/release-assets"
 mkdir -p "$assets"
 
@@ -18,8 +19,8 @@ xcodebuild -project BetterCam.xcodeproj -scheme BetterCam -configuration Release
 
 codesign --verify --all-architectures --deep --strict "$app"
 codesign --verify --all-architectures --strict "$extension"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/BetterCam"
-lipo -verify_arch arm64 x86_64 "$extension/Contents/MacOS/de.bettercam.camera"
+codesign --verify --all-architectures --strict "$helper"
+bash Tools/ci/verify_bundle.sh "$app" "$RELEASE_VERSION" "$RELEASE_BUILD"
 
 submission="$PWD/build/release/submission.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$submission"

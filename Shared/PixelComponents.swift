@@ -1,12 +1,42 @@
 /// Eight-connected regions of equal nonzero labels.
 enum PixelComponents {
-    static func regions(_ categories: [UInt8], width: Int, height: Int) -> [[Int]] {
+    struct Region {
+        let label: UInt8
+        let count: Int
+        fileprivate let width: Int
+        let runs: [Range<Int>]
+
+        /// Inspect the ends of each run before deciding whether its pixels are needed.
+        var bounds: (left: Int, right: Int, top: Int, bottom: Int) {
+            var left = width, right = 0, bottom = 0
+            for run in runs {
+                let x = run.lowerBound % width
+                left = min(left, x)
+                right = max(right, x + run.count - 1)
+                bottom = max(bottom, run.lowerBound / width)
+            }
+            // Components are discovered from the first nonzero label in row-major order.
+            return (left, right, runs[0].lowerBound / width, bottom)
+        }
+
+        var pixels: [Int] {
+            var result = [Int]()
+            result.reserveCapacity(count)
+            for run in runs { result.append(contentsOf: run) }
+            return result
+        }
+    }
+
+    /// Keep a single work buffer. Large background regions and isolated speckles can
+    /// be rejected by the caller without allocating an array of their pixel indices.
+    static func forEachRegion(_ categories: [UInt8], width: Int, height: Int, _ visit: (Region) -> Void) {
+        guard width > 0, height > 0, categories.count / width == height, categories.count % width == 0 else { return }
         var unvisited = categories
-        var regions = [[Int]]()
+        var runs = [Range<Int>]()
         for start in categories.indices where unvisited[start] != 0 {
             let label = unvisited[start]
-            var pixels = [Int]()
-            var runs = [Range<Int>]()
+            var count = 0
+            runs.removeAll(keepingCapacity: true)
 
             // Consume each horizontal run once. Only its two adjacent rows can
             // contain new neighbors, including diagonals at either end.
@@ -17,7 +47,7 @@ enum PixelComponents {
                 while end < row + width && unvisited[end] == label { end += 1 }
                 let run = left..<end
                 for index in run { unvisited[index] = 0 }
-                pixels.append(contentsOf: run)
+                count += run.count
                 runs.append(run)
                 return end
             }
@@ -39,8 +69,7 @@ enum PixelComponents {
                     }
                 }
             }
-            regions.append(pixels)
+            visit(Region(label: label, count: count, width: width, runs: runs))
         }
-        return regions
     }
 }
