@@ -29,14 +29,15 @@ import Testing
     }
 }
 
-@Suite(.serialized) struct StageReceiverTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) struct StageReceiverTests {
     private let socket = URL(filePath: "/tmp/bettercam-\(UUID().uuidString.prefix(8)).sock")
 
-    /// A receiver whose pictures arrive as the blue, green and red of their middle.
+    /// A receiver whose pictures arrive as the blue, green and red of their middle, until the stage is disconnected.
     private func receiver(accepting isAccepted: Bool = true) throws -> (StageReceiver, AsyncStream<[Int]>.Iterator) {
         let (colors, continuation) = AsyncStream<[Int]>.makeStream()
         let receiver = StageReceiver(queue: DispatchQueue(label: "test.receiver"), frameRate: 30, accepts: { _ in isAccepted },
-                                     onPicture: { continuation.yield(Self.middle(of: $0)) }, onChange: { _ in })
+                                     onPicture: { continuation.yield(Self.middle(of: $0)) },
+                                     onChange: { if !$0 { continuation.finish() } })
         try receiver.start(at: socket)
         return (receiver, colors.makeAsyncIterator())
     }
@@ -62,7 +63,7 @@ import Testing
         return descriptor
     }
 
-    private func encoded(_ color: CIColor) async throws -> [StagePacket] {
+    private func encoded(_ color: CIColor) async throws -> EncodedStageFrame {
         let pool = try VideoBuffers.makePool(width: Int(StagePicture.bounds.width), height: Int(StagePicture.bounds.height))
         let buffer = try VideoBuffers.makePixelBuffer(from: pool)
         CIContext().render(CIImage(color: color).cropped(to: StagePicture.bounds), to: buffer, bounds: StagePicture.bounds,
@@ -72,8 +73,15 @@ import Testing
             encoder.encode(buffer, at: .zero, forceKeyFrame: true) { reply.resume(returning: $0) }
         }
         withExtendedLifetime(encoder) {}
-        let picture = try #require(frame)
-        return [.setup(picture.setup), .frame(picture.data, isKey: true)]
+        return try #require(frame)
+    }
+
+    @Test func aPictureIsThereAsSoonAsItIsDecoded() async throws {
+        let frame = try await encoded(.red), decoder = StageDecoder()
+        try decoder.configure(frame.setup)
+        let picture = try #require(try decoder.decode(frame.data))
+        #expect(CVPixelBufferGetWidth(picture) == Int(StagePicture.bounds.width))
+        #expect(Self.middle(of: picture)[2] > 215)
     }
 
     @Test func theStageLearnsThePaceAndItsPicturesArrive() async throws {
@@ -83,7 +91,8 @@ import Testing
         defer { Darwin.close(stage) }
         var pace: UInt8 = 0
         #expect(Darwin.read(stage, &pace, 1) == 1 && pace == 30)
-        let bytes = try await encoded(.red).map(\.encoded).reduce(Data(), +)
+        let frame = try await encoded(.red)
+        let bytes = StagePacket.setup(frame.setup).encoded + StagePacket.frame(frame.data, isKey: true).encoded
         #expect(bytes.withUnsafeBytes { Darwin.write(stage, $0.baseAddress, $0.count) } == bytes.count)
         let color = try #require(await colors.next())
         #expect(color[0] < 40 && color[1] < 40 && color[2] > 215)
