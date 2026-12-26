@@ -71,9 +71,12 @@ final class CameraModel: ObservableObject {
     }
     @Published private var storedOutputConfiguration: OutputConfiguration
 
-    init(defaults: UserDefaults = .standard, cameras: [CameraChoice] = [], session: (any CameraSession)? = nil) {
+    init(defaults: UserDefaults = .standard, cameras: [CameraChoice] = [], session: (any CameraSession)? = nil,
+         stageOutputSocket: URL? = CameraConfiguration.stageOutputSocket) {
         self.defaults = defaults
         suppliedSession = session
+        self.stageOutputSocket = stageOutputSocket
+        showsStage = defaults.bool(forKey: "virtualCameraShowsStage")
         self.cameras = cameras
         selectedCameraID = defaults.string(forKey: "selectedCameraID") ?? cameras.first?.id ?? ""
         gestureConfiguration = GestureSettingsStore.load(from: defaults)
@@ -139,13 +142,34 @@ final class CameraModel: ObservableObject {
     /// A figure in HyprAvatar follows the face.
     @Published private(set) var faceIsActive = false
     @Published private(set) var stageError: String?
+    /// Video apps see the HyprAvatar stage instead of the webcam. The choice applies at once, also during a call.
+    @Published var showsStage: Bool {
+        didSet {
+            defaults.set(showsStage, forKey: "virtualCameraShowsStage")
+            guard oldValue != showsStage else { return }
+            demandChanged()
+        }
+    }
+    /// The HyprAvatar stage delivers the picture of the virtual camera.
+    @Published private(set) var stageCameraConnected = false
+    @Published private(set) var stageCameraError: String?
+    /// A video app shows the stage or its pause screen.
+    @Published private(set) var stageCameraIsRunning = false
+    /// What a video app gets from the stage at the moment.
+    var stageCameraStatus: String? {
+        guard stageCameraIsRunning else { return nil }
+        return stageCameraConnected ? "Video-Apps sehen die HyprAvatar-Bühne" : "Wartet auf das Fenster von HyprAvatar"
+    }
+    private var isSwitchingSource = false
+    private var engineHasOutput = true
+    private let stageOutputSocket: URL?
+    private lazy var stageCamera = StageCamera(accepts: StageAuthorization().allows) { [weak self] connected in
+        guard let self else { return }
+        self.stageCameraConnected = connected && self.stageCameraIsRunning
+    }
     private var automaticStartSuppressed = false
     private var isShuttingDown = false
-    private lazy var demand = VirtualCameraDemand { [weak self] active in
-        guard let self else { return }
-        self.sourceIsActive = active
-        self.demandChanged()
-    }
+    private lazy var demand = VirtualCameraDemand { [weak self] in self?.virtualCameraDemandChanged($0) }
     private lazy var stage: StageFeed = StageFeed(accepts: StageAuthorization().allows) { [weak self] active in
         DispatchQueue.main.async {
             guard let self else { return }
@@ -188,6 +212,7 @@ final class CameraModel: ObservableObject {
             .sink { [weak self] _ in self?.refreshCameras() }
             .store(in: &observations)
         observeSessionErrors()
+        reconcileStageCamera()
         demand.start()
         startStage(pictures: CameraConfiguration.stageSocket, movements: CameraConfiguration.faceSocket)
     }
@@ -218,10 +243,52 @@ final class CameraModel: ObservableObject {
         stageError = failures.isEmpty ? nil : failures.joined(separator: "\n")
     }
 
+    /// A video app has opened the virtual camera, or the last one has closed it.
+    func virtualCameraDemandChanged(_ active: Bool) {
+        sourceIsActive = active
+        demandChanged()
+    }
+
     /// Another app has started or stopped to use the picture.
     private func demandChanged() {
         if !isRequested { automaticStartSuppressed = false }
         reconcileCapture()
+        reconcileStageCamera()
+    }
+
+    private var wantsStageCamera: Bool { !isShuttingDown && sourceIsActive && showsStage }
+
+    /// Hand over the virtual camera. The last producer has to let go before the next one can begin. With the stage as
+    /// the source, a webcam that runs for a preview or for HyprAvatar never reaches the virtual camera.
+    private func reconcileStageCamera() {
+        guard !isSwitchingSource else { return }
+        isSwitchingSource = true
+        Task {
+            defer { isSwitchingSource = false }
+            while engineHasOutput == showsStage || wantsStageCamera != stageCameraIsRunning {
+                if stageCameraIsRunning, !wantsStageCamera {
+                    stageCameraIsRunning = false
+                    stageCameraConnected = false
+                    stageCamera.stop()
+                }
+                engineHasOutput = !showsStage
+                if engineHasOutput { stageCameraError = nil }
+                await engine.setOutputEnabled(engineHasOutput)
+                if wantsStageCamera, !engineHasOutput, !stageCameraIsRunning, !startStageCamera() { return }
+            }
+        }
+    }
+
+    private func startStageCamera() -> Bool {
+        do {
+            guard let stageOutputSocket else { throw StageCameraError.unsigned }
+            try stageCamera.start(at: stageOutputSocket, configuration: outputConfiguration)
+            stageCameraIsRunning = true
+            stageCameraError = nil
+        } catch {
+            stageCameraError = "HyprAvatar-Bühne nicht als Kamera verfügbar. \(error.localizedDescription)"
+        }
+        return stageCameraIsRunning
     }
 
     func refreshCameras() {
@@ -270,7 +337,9 @@ final class CameraModel: ObservableObject {
     }
 
     /// A video app uses the virtual camera, or HyprAvatar shows its live figure or follows the face.
-    private var isRequested: Bool { sourceIsActive || stageIsActive || faceIsActive }
+    private var isRequested: Bool {
+        (sourceIsActive && !showsStage) || stageIsActive || faceIsActive
+    }
 
     private var wantsCapture: Bool {
         !isShuttingDown && !selectedCameraID.isEmpty
@@ -442,6 +511,7 @@ final class CameraModel: ObservableObject {
         demand.stop()
         stage.stop()
         face.stop()
+        stageCamera.stop()
         engine.shutdown()
     }
 }

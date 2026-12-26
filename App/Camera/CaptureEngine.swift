@@ -82,6 +82,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var load = CaptureLoadGovernor()
     private var analysisNeedsReactionMask = false
     private let output = VirtualCameraOutput()
+    private var outputEnabled = true
     private let stage: StageFeed
     private let face: FaceFeed
     private var stageError: String?
@@ -210,6 +211,17 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             if !enabled { self.stageError = nil }
         }
         analysisQueue.async { self.analysis.stageEnabled = enabled }
+    }
+
+    /// Leave the virtual camera to the HyprAvatar stage, or take it back. It accepts one producer at a time.
+    func setOutputEnabled(_ enabled: Bool) async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                self.outputEnabled = enabled
+                if !enabled { self.output.disconnect() }
+                continuation.resume()
+            }
+        }
     }
 
     func setSegmentationConfiguration(_ configuration: SegmentationConfiguration) {
@@ -369,7 +381,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             // Transport failures must not interrupt the independent local preview.
             let connected: Bool
             do {
-                connected = try self.output.send(processed, permit: permit)
+                connected = try self.outputEnabled && self.output.send(processed, permit: permit)
                 if connected { outputError = nil }
             } catch {
                 connected = false

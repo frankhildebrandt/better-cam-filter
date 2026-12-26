@@ -215,7 +215,17 @@ struct ConfigurationView: View {
         } footer: {
             Text("Gilt für die Vorschau und den Ausgang „BetterCam“. Stoppe die Kamera, um das Format zu ändern. Die erreichbare Bildrate hängt von Kamera, Modell und Mac ab.")
         }
-        .disabled(camera.isRunning || camera.isBusy)
+        .disabled(camera.isRunning || camera.isBusy || camera.stageCameraIsRunning)
+
+        Section {
+            StageToggle(camera: camera)
+            if let status = camera.stageCameraStatus { Text(status).font(.callout).foregroundStyle(.secondary) }
+            if let error = camera.stageCameraError { Text(error).font(.callout).foregroundStyle(.red) }
+        } header: {
+            Text("Bildquelle")
+        } footer: {
+            Text("Video-Apps sehen dann die Bühne statt deines Kamerabilds. Ist HyprAvatar nicht geöffnet, erscheint das Abwesenheitsbild, nie dein Kamerabild.")
+        }
 
         Section("Virtuelle Kamera") {
             LabeledContent("Name in Video-Apps", value: "BetterCam")
