@@ -21,9 +21,9 @@ Apple-Developer-Konto erforderlich. Der Download ist über das öffentliche GitH
    die Erweiterung installieren und in den macOS-Systemeinstellungen erlauben.
    Je nach macOS-Version unter **Allgemein → Anmeldeobjekte & Erweiterungen →
    Kameraerweiterungen** oder **Datenschutz & Sicherheit**. macOS kann einen Neustart verlangen.
-3. Unter **Einstellungen → Kamera** deine Quelle wählen. In deiner Video-App
-   **BetterCam** auswählen und BetterCam beim ersten Start der Webcam den Kamerazugriff erlauben.
-   Bereits geöffnete Video-Apps gegebenenfalls neu starten.
+3. Unter **Einstellungen → Kamera** deine Quelle wählen. Im Hauptfenster
+   **Kamera starten** und den Kamerazugriff erlauben. In deiner Video-App
+   **BetterCam** auswählen. Bereits geöffnete Video-Apps gegebenenfalls neu starten.
 
 Optional ZIP und `SHA256SUMS.txt` in denselben Ordner laden und dort prüfen:
 
@@ -34,6 +34,11 @@ shasum -a 256 -c SHA256SUMS.txt
 Persönliche Hintergrundbilder und Modellgewichte sind nicht im App-Paket enthalten.
 Eigene Bilder lassen sich importieren, optionale Modelle direkt in den Einstellungen laden.
 Die Vorschau funktioniert auch ohne aktivierte virtuelle Kamera.
+
+> **Versionshinweis** · Download und Screenshots zeigen 0.1.0. Szenen, Videovergleich,
+> Modellreparatur, Mediathek mit Favoriten und PNG-Export, lokale Gestentests,
+> automatische Privatsphäre und adaptives Energiesparen sind im aktuellen Quellstand
+> enthalten. Für diese Funktionen die App wie unten beschrieben selbst bauen.
 
 ## Voraussetzungen
 
@@ -138,8 +143,8 @@ Grundlage: [Apple: System Extensions and DriverKit](https://developer.apple.com/
 ### Menüleiste und Kamerastart
 
 Beim Schließen des Fensters bleibt BetterCam in der macOS-Menüleiste erreichbar.
-Über das Kamerasymbol lässt sich das Fenster wieder öffnen, die laufende Kamera stoppen
-oder BetterCam beenden.
+Über das Kamerasymbol kannst du im aktuellen Quellstand das Fenster wieder öffnen, eine gespeicherte Szene
+laden, die laufende Kamera stoppen oder BetterCam beenden.
 
 Sobald eine Video-App den virtuellen Kamerastream **BetterCam** öffnet, startet
 die ausgewählte Webcam. Wenn die letzte Video-App den Stream schließt, gibt
@@ -155,7 +160,11 @@ Für den automatischen Start mit einer älteren Installation unter **Einstellung
 Ausgabe** die mitgelieferte Kameraerweiterung erneut aktivieren.
 
 **Importieren …** speichert einen Hintergrund in der Mediathek und aktiviert den Filter.
-Der Schalter stellt auf das unveränderte Kamerabild zurück. Der aktive Hintergrund wird pro Sitzung gesetzt.
+BetterCam richtet neu importierte Fotos nach ihrer gespeicherten Orientierung aus.
+Die PNG-Kopien für Hintergründe und Referenzbilder haben maximal 4096 Pixel an der
+längsten Seite. Die Originaldateien bleiben unverändert.
+Der Schalter **Hintergrund ersetzen** schaltet die Ersetzung aus und wieder ein.
+Nach einem Neustart wählst du ein Bild oder lädst eine Szene.
 
 ### HyprAvatar-Bühne
 
@@ -166,7 +175,10 @@ BetterCam muss laufen und eine Kamera ausgewählt haben, startet die Webcam dann
 und gibt sie wieder frei, wenn die Figur die Bühne verlässt. Solange die Bühne verbunden ist, steht im Menü der
 Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die Bühne.
 
-- Übertragen werden die Farben des ganzen Kamerabilds und die Maske. Das Zimmer blendet erst HyprAvatar aus.
+- Bei sichtbarem Kamerabild erhält HyprAvatar die Farben des ganzen Bilds und die Maske.
+  Das Zimmer blendet erst HyprAvatar aus. Wenn die automatische Privatsphäre das Bild
+  verdeckt, schickt BetterCam der Bühne nur Schwarz mit leerer Maske und setzt das
+  Gesichtstracking aus.
 - Die Bilder verlassen den Mac nicht. BetterCam gibt sie nur an ein HyprAvatar mit gültiger Signatur
   und Hardened Runtime aus demselben Developer-Team.
 - Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
@@ -177,4 +189,5 @@ Eine Figur in HyprAvatar kann dich auch nachmachen: Kopf, Blinzeln und Lächeln.
 nach** wählen und in der ersten Sekunde geradeaus schauen, damit BetterCam deine normale Haltung lernt. Für die
 Kamera gilt dasselbe wie oben, im Menü steht dann **Eine Figur in HyprAvatar macht dich nach**. HyprAvatar bekommt
 dafür kein Bild, sondern je Bild nur fünf Zahlen: drei Winkel, Augen und Lächeln. Bei mehreren Menschen zählt das
-größte Gesicht.
+größte Gesicht. Die Bühne und das Gesichtstracking verbinden sich unabhängig voneinander.
+Ist einer der beiden lokalen Anschlüsse belegt, kann der andere weiterhin arbeiten.

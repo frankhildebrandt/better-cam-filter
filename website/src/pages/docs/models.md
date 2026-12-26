@@ -7,17 +7,17 @@ generated: true
 
 ## Einstellungen und Modellauswahl
 
-**Einstellungen …** unten in der Seitenleiste oder **BetterCam → Einstellungen …** (`⌘,`)
-öffnet ein Fenster im Stil der macOS-Systemeinstellungen mit Kategorien und gruppierten Formularen:
+Die Einstellungen öffnest du unten in der Seitenleiste oder über **BetterCam →
+Einstellungen …** (`⌘,`). Im aktuellen Quellstand gibt es sechs Kategorien.
 
-- **Kamera:** gespeicherte Kameraquelle und aktueller Eingangsstatus.
-- **Ausgabe:** Auflösung, Bildrate und Aktivierung der virtuellen Kamera.
-- **Gesten:** lokale Handerkennung, gespeicherte Reaction-Zuordnungen und Live-Tests.
-- **Bilderkennung:** aktives Modell, Ausführungsparameter, Maskenoptimierung und Maskenvorschau.
-- **Modelle:** Download-Katalog und Import eigener Core-ML-Modelle.
-- **Hintergründe:** Generierungsprofile, Referenzbilder und Server-Verbindung.
+- **Kamera** · Quelle, Eingangsstatus, automatische Privatsphäre und Energiesparen
+- **Ausgabe** · Auflösung, Bildrate und Aktivierung der virtuellen Kamera
+- **Gesten** · Handerkennung, Reaction-Zuordnungen und lokale Vorschau
+- **Bilderkennung** · Aktives Modell, Ausführungsparameter, Maskenoptimierung und Maskenvorschau
+- **Modelle** · Videovergleich, Download, Import und Verwaltung lokaler Core-ML-Modelle
+- **Hintergründe** · Generierungsprofile, Referenzbilder und Serververbindung
 
-Im Hauptfenster bleiben Start/Stopp, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
+Im Hauptfenster erreichst du Start und Stopp, Szenen, Mediathek und Schutzmarkierungen.
 
 ### Gesten-Reactions
 
@@ -44,13 +44,21 @@ sind zunächst aber unbelegt. Daumen runter, zweimal Daumen runter, Faust und
 Zeigefinger hoch werden erkannt und angezeigt, haben derzeit jedoch keine passende
 Reaction. Die Einstellungsseite zeigt auch diese Slots ausdrücklich an.
 
-Starte die Kamera für die Live-Erkennung und die **Testen**-Buttons. Testbuttons
-spielen die zugeordnete Animation auch bei ausgeschalteter Gestenerkennung direkt
-im Kamera-Ausgang ab. Reactions erscheinen in der normalen Vorschau und in allen
-Video-Apps, die **BetterCam** als Kamera verwenden. Ein Ersatzhintergrund ist nicht
-erforderlich. Die vorhandene Vordergrundmaske hält den Regenbogen hinter der Person;
-die übrigen Animationen liegen vor dem Kamerabild. Original- und Maskenvorschau
-behalten ihren jeweiligen Vorschauzweck bei.
+**Im aktuellen Quellstand** kannst du oben unter **Gesten** die Kamera starten und
+den Effekt in der kleinen Vorschau prüfen. Bei verdecktem Kamerabild sind Tests gesperrt.
+
+- **Testen** spielt die zugeordnete Animation ausschließlich in dieser Vorschau ab,
+  auch bei ausgeschalteter Gestenerkennung. **In Version 0.1.0 erscheint der Test
+  direkt im Kamera-Ausgang.** Teste dort vor dem Anruf.
+- **Handgesten nur hier testen** lässt dich auch die Erkennung üben. Halte etwa
+  ein Peace-Zeichen, bis die Vorschau die Geste und die zugeordnete Reaction zeigt.
+  Nur der Effekt bleibt privat. Dein Kamerabild samt Handbewegung läuft in einer
+  verbundenen Video-App weiter. Der Testmodus endet beim Ausschalten oder Verlassen
+  der Gestenseite. Senke eine noch gehaltene Hand, bevor du live erneut auslöst.
+- **Gesten im Kamera-Ausgang aktivieren** zeigt außerhalb des Testmodus ausgelöste
+  Reactions in der normalen Vorschau und in Video-Apps, die **BetterCam** verwenden.
+  Ein Ersatzhintergrund ist optional. Die Personenmaske hält den Regenbogen hinter der
+  Person. Die übrigen Animationen liegen vor dem Kamerabild.
 
 Die Erkennung verwendet Apple Vision lokal und analysiert höchstens zwei Hände auf
 verkleinerten Bildern mit maximal zehn Analysen pro Sekunde. Es gibt nur einen
@@ -137,9 +145,14 @@ importiert werden. Die App enthält keine Modellgewichte; Katalogmodelle werden 
 
 Kompilierung und Prüfung laufen außerhalb des UI-Threads. BetterCam speichert eigene
 kompilierte Modellkopien unter `Application Support/BetterCam/Segmentation`; die
-ursprüngliche Datei muss danach nicht mehr verfügbar sein. Die Verarbeitung läuft
-lokal. Bei einem Fehler während der Modellanwendung erscheint die Fehlermeldung im
-Kamerafenster; es erfolgt kein stiller Wechsel zu Apple Vision.
+ursprüngliche Datei muss danach nicht mehr verfügbar sein. Verweise aus der
+kompilierten Kopie auf externe Dateien sind daher unzulässig. Vor dem Wechsel zu
+einer installierten Kopie prüft BetterCam die Dateien und führt eine Testvorhersage
+aus. Schlägt die Prüfung fehl, bleibt die bisherige Auswahl aktiv. Fehlt das ausgewählte
+Modell beim Start, zeigt BetterCam in den Einstellungen einen Hinweis und verwendet
+vorübergehend Apple Vision. Andere Modelle und ihre Einstellungen bleiben erhalten.
+Bei einem Fehler im laufenden Kamerabetrieb erscheint die Fehlermeldung im
+Kamerafenster. Das Modell wechselt dabei nicht.
 
 Bei Apple Vision lassen sich unter **Bilderkennung** Qualität (schnell, ausgewogen, präzise),
 Analysebreite (256 bis 3840 Pixel oder volle Ausgabeauflösung), unterstützte Vision-Version
@@ -155,6 +168,57 @@ mit der passenden inversen Transformation auf das Kamerabild zurückgeführt.
 Auch für U²-Net und importierte Modelle lässt sich die Vorgabe **Mikrofon, Arm & Kabel**
 wählen. Sie behält die weichen Modellkanten bei und ergänzt lokal Person und Zubehör.
 Bisherige Modellprofile bleiben gespeichert. Schutzmarkierungen gelten für alle Modelle.
+
+### Modelle mit einem Videoclip vergleichen
+
+1. Öffne **Einstellungen → Modelle → Modelle mit Videoclip vergleichen …** und
+   **Videoclip wählen …**. Nimm eine lokale Datei mit mindestens drei verschiedenen
+   Einzelbildern. Für den Vergleich eignet sich zum Beispiel eine Aufnahme, in der du
+   vor einem ruhigen Hintergrund den Kopf drehst und eine Hand am Mikrofon vorbeiführst.
+2. BetterCam prüft beide Vision-Verfahren und alle installierten Core-ML-Modelle mit
+   ihren gespeicherten Einstellungen. Jedes Verfahren sieht dieselben bis zu 24 Bilder
+   aus Anfang, Mitte und Ende des Clips, zugeschnitten auf 1280 × 720. Der Vergleich
+   läuft lokal ohne Kamerazugriff, Upload oder Modelldownload. BetterCam speichert
+   weder Clipkopien noch Masken.
+3. Wechsle zwischen den drei Beispielzeitpunkten. Vergleiche die weißen Flächen der
+   Masken mit dem Original. Bleibt das Kabel sichtbar? Ist der Zwischenraum am Arm frei?
+   Erst **Übernehmen** wechselt das aktive Modell nach erfolgreicher Prüfung.
+   **Abbrechen** beendet eine laufende Messung ohne Modellwechsel. Ändert sich
+   inzwischen die Zielbildrate, ein verwendetes Modell oder dessen Profil, fordert
+   BetterCam einen neuen Vergleich an.
+
+Die Empfehlung gilt für diesen Clip. Die **geschätzte Qualität** zählt zu 50 % und
+bewertet, wie eindeutig die Deckkraft ist und wie gut der Maskenrand zu Kontrastkanten
+passt. Auch ein sauber umrandeter Gegenstand kann das falsche Motiv sein. Weitere
+30 % entfallen auf die Stabilität in ruhigen Bildbereichen und 20 % auf den Durchsatz
+bis zur gewählten Zielbildrate. Nur aufeinanderfolgende brauchbare Masken fließen
+in die Messung des Flackerns ein. Vollständig schwarze oder weiße Masken senken auch
+die Punkte für Stabilität und Geschwindigkeit. Durchsatz und Latenz
+(Median) erfassen die Verarbeitung bis zur ausgelesenen Maske nach einem
+Aufwärmbild. Videodekodierung und Kameraausgabe sind ausgenommen.
+
+Fehlt die Empfehlung, versuche einen Clip mit gleichmäßiger Beleuchtung, sichtbarem
+Hintergrund und wenig Kamerabewegung. Ist nur ein Modell fehlerhaft, bleiben die
+anderen Ergebnisse sichtbar. Prüfe dann die betroffene Kopie.
+
+### Installierte Modelle verwalten
+
+Unter **Einstellungen → Modelle → Installierte Modelle** siehst du Status und
+Speicherbedarf der lokalen Kopien. **Aktualisieren** liest die Liste neu ein.
+**Prüfen** testet die Dateien und führt eine Vorhersage mit einem künstlichen Bild aus.
+Das aktive Modell bleibt dabei ausgewählt.
+
+Wechsle vor einer Reparatur oder dem Löschen eines aktiven Modells etwa zu Apple Vision.
+
+- **Reparieren …** funktioniert auch bei einer fehlenden Kopie. Wähle für ein
+  Katalogmodell **Erneut herunterladen** oder für einen Import **Modell erneut
+  auswählen …** und öffne die Originaldatei. BetterCam prüft den Ersatz vor dem
+  Austausch, bei Downloads zusätzlich Dateigröße und SHA-256-Prüfsumme. Kennung,
+  Modellprofil und Verweise in Szenen bleiben erhalten. Bei einem Fehler bleiben
+  vorhandene Kopien und die bisherige Auswahl unverändert.
+- **Löschen …** entfernt nach Bestätigung die lokale Kopie und ihre Modelleinstellungen.
+  Importierte Originale und andere Modellprofile bleiben erhalten. Speichere betroffene
+  Szenen mit einem anderen Modell neu.
 
 ### Masken einstellen
 

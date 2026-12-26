@@ -24,8 +24,9 @@ Der Build aktualisiert die acht technischen Dokumentationsseiten aus der
 Projekt-README, bereitet Icons und Social-PNG vor und prüft alle internen Links,
 Sprungmarken und Assets im statischen Ergebnis unter `dist/`.
 
-Technische Inhalte in der **Projekt-README** bearbeiten; `npm run docs:sync`
-überschreibt die mit `generated: true` markierten Seiten. Überblick, Pages-Anleitung,
+Technische Inhalte in der **Projekt-README** bearbeiten. `npm run docs:sync`
+überschreibt die mit `generated: true` markierten Seiten. Die erzeugten Änderungen
+mit der README einchecken. Der Pages-Workflow prüft, ob sie übereinstimmen. Überblick, Pages-Anleitung,
 Screenshot-Galerie, Landingpage und Marketingseite werden direkt in `src/pages/` gepflegt.
 
 Der Workflow `.github/workflows/pages.yml` prüft Pull Requests und veröffentlicht

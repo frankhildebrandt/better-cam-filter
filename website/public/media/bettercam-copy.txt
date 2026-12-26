@@ -1,5 +1,6 @@
 BETTERCAM — PRODUKT- UND MARKETINGTEXTE
-Stand: Version 0.1.0 · November 2026 · Quellcode: https://github.com/frankhildebrandt/better-cam-filter
+Download 0.1.0 · Hinweise zum Quellstand im Dezember 2026
+Quellcode: https://github.com/frankhildebrandt/better-cam-filter
 Website: https://frankhildebrandt.github.io/better-cam-filter/
 Lizenz: MIT · Copyright (c) 2026 Frank Hildebrandt
 
@@ -10,7 +11,10 @@ KURZBESCHREIBUNG (DE)
 BetterCam ist deine native macOS-Kamera mit lokaler Hintergrundersetzung und offenem Swift-Quellcode.
 
 PRODUKTBESCHREIBUNG (DE)
-BetterCam ist eine native macOS-Webcam-App mit lokaler Hintergrundersetzung. Wähle deine Kamera, importiere einen Hintergrund und nutze das verarbeitete Bild über die virtuelle Kamera BetterCam in deinen Video-Apps. Mit Apple Vision, optionalen Core-ML-Modellen und Schutzbereichen gestaltest du dein Bild selbst. Die Ausgabe ist von HD bis 4K mit 15 bis 60 FPS konfigurierbar. Standard ist Full HD bei 30 FPS; die tatsächlich erreichbare Leistung hängt von Mac, Kamera und Modell ab. BetterCam 0.1.0 ist als signierte und notarisierte Universal-App für macOS verfügbar. Der Quellcode steht unter MIT.
+BetterCam ist eine native macOS-Webcam-App mit lokaler Hintergrundersetzung. Wähle deine Kamera, importiere einen Hintergrund und nutze das verarbeitete Bild über die virtuelle Kamera BetterCam in deinen Video-Apps. Mit Apple Vision, optionalen Core-ML-Modellen und Schutzbereichen gestaltest du dein Bild selbst. Die Ausgabe ist von HD bis 4K mit 15 bis 60 FPS konfigurierbar. Standard ist Full HD bei 30 FPS. Die tatsächlich erreichbare Leistung hängt von Mac, Kamera und Modell ab. BetterCam 0.1.0 ist als signierte und notarisierte Universal-App für macOS verfügbar. Der Quellcode steht unter MIT.
+
+NEU IM QUELLSTAND · FÜR DEN SELBSTBAU (DE)
+Speichere Kamera, Hintergrund und Gesten als Szene. Vergleiche Apple Vision und installierte Core-ML-Modelle an einem lokalen Videoclip und entscheide anhand der Beispielmasken selbst. Du kannst Modellkopien prüfen und reparieren, Hintergründe suchen, Favoriten markieren und PNGs exportieren. Gestentests zeigen den Effekt nur in der Vorschau. Auf Wunsch verdeckt BetterCam das Bild bei Abwesenheit und spart bei hoher Last adaptiv Energie. Die Webcam bleibt zur Anwesenheitsprüfung aktiv. Auch andere Personen können die Rückkehr auslösen.
 
 SOCIAL-POST (DE)
 Dein Bild. Dein Hintergrund. Dein Mac. BetterCam verarbeitet dein Kamerabild lokal und bringt deinen eigenen Hintergrund in deine Video-Apps. Native SwiftUI-App, offene MIT-Lizenz und Modelle nach Wahl. Quellcode und Build-Anleitung: https://frankhildebrandt.github.io/better-cam-filter/
@@ -27,6 +31,9 @@ BetterCam is a native macOS webcam app with local background replacement and ope
 PRODUCT DESCRIPTION (EN)
 Choose a camera, import a background, and send your processed picture to video apps through the BetterCam virtual camera. Start with Apple Vision, download optional U²-Net models, or import your own Core ML model. Fixed keep regions let you preserve parts of the original picture. Output is configurable from HD to 4K at target frame rates between 15 and 60 FPS, with Full HD at 30 FPS as the default. Actual processing performance depends on your camera, Mac, and model. BetterCam 0.1.0 is available as a signed and notarized universal macOS app. Source code is MIT-licensed.
 
+NEW IN SOURCE BUILDS (EN)
+Save your camera, background and gestures as a scene. Compare Apple Vision and installed Core ML models using a local video clip and inspect sample masks before choosing a model. Check and repair model copies, search backgrounds, mark favorites and export PNGs. Gesture tests show effects only in the settings preview. Optional features cover the picture when you step away and reduce processing under load. The camera stays on to detect your return. Anyone entering the frame can bring the picture back.
+
 SOCIAL POST (EN)
 Your camera. Your background. Your Mac. BetterCam brings local background replacement to a native macOS virtual camera. Built with SwiftUI, open under MIT, and ready for your own Core ML models. Source and build guide: https://frankhildebrandt.github.io/better-cam-filter/
 
@@ -35,7 +42,7 @@ FACTS AND EDITORIAL NOTES
 - The virtual camera requires Apple signing and appropriate provisioning profiles. Developer ID distribution additionally requires notarization.
 - Signed/notarized v0.1.0: https://github.com/frankhildebrandt/better-cam-filter/releases/tag/v0.1.0.
 - Real v0.1.0 UI screenshots: https://frankhildebrandt.github.io/better-cam-filter/docs/screenshots/ (camera stopped, no personal backgrounds).
-- Camera processing runs locally. Optional Codex background generation sends prompts, context, and reference images through Codex to OpenAI; live camera frames are not used for generation.
+- Camera processing runs locally. For optional background generation, Codex sends the profile name, instructions, additional context and reference images to OpenAI. Live camera frames stay on the Mac.
 - Optional models have their own licenses. U²-Net/U²-NetP models are not bundled with the app.
 - Target output formats are not performance guarantees.
 - Keep regions are fixed image regions, not object tracking.
