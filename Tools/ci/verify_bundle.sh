@@ -16,9 +16,9 @@ for bundle in "$app" "$app/Contents/Library/SystemExtensions/de.bettercam.camera
     echo "$bundle has version $actual_version ($actual_build), expected $version ($build)" >&2
     exit 1
   fi
-  # Some lipo versions interpret a second architecture as another input file.
+  # Xcode 26 treats every argument after -verify_arch as an architecture.
   for arch in arm64 x86_64; do
-    if ! lipo -verify_arch "$arch" "$bundle/Contents/MacOS/$executable"; then
+    if ! lipo "$bundle/Contents/MacOS/$executable" -verify_arch "$arch"; then
       echo "Could not verify $arch in $bundle" >&2
       exit 1
     fi
