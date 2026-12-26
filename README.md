@@ -197,6 +197,7 @@ Grundlage: [Apple: System Extensions and DriverKit](https://developer.apple.com/
 4. Die Kameraerweiterung in den Systemeinstellungen erlauben. Je nach macOS-Version
    unter **Allgemein → Anmeldeobjekte & Erweiterungen → Kameraerweiterungen** oder
    **Datenschutz & Sicherheit**. macOS kann einen Neustart verlangen.
+   Danach unter **Ausgabe** auf **BetterCam neu starten** klicken. Vorher bleibt das Bild in Video-Apps schwarz.
 5. Unter **Einstellungen → Kamera** die Quelle auswählen.
 6. In der Video-App **BetterCam** als Kamera wählen. Bereits geöffnete Video-Apps
    gegebenenfalls neu starten, damit sie das neue Gerät entdecken. Beim ersten Start
@@ -244,8 +245,17 @@ Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die
 - Die Bilder verlassen den Mac nicht. BetterCam gibt sie nur an ein HyprAvatar mit gültiger Signatur
   und Hardened Runtime aus demselben Developer-Team.
 - Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
-- Videokonferenzen bekommen die Bühne über die Fensterfreigabe von HyprAvatar. Die virtuelle Kamera
-  **BetterCam** zeigt weiterhin das normale Bild.
+
+Video-Apps können auch die ganze Bühne sehen, mit dir oder einer anderen Figur. Schalte dafür im Hauptfenster,
+im Menü der Menüleiste oder unter **Einstellungen → Ausgabe** die **HyprAvatar-Bühne als Kamera** ein.
+In der Video-App bleibt **BetterCam** die Kamera, umschalten kannst du auch während eines Gesprächs.
+
+- Das Fenster von HyprAvatar muss offen sein, es darf aber verdeckt sein. Fehlt die Bühne, erscheint das
+  Abwesenheitsbild. Dein Kamerabild geht in dieser Einstellung nie direkt an die Video-App.
+- Die Webcam läuft dann nur, wenn die Figur auf der Bühne sie braucht oder du eine Vorschau offen hast.
+- Die Vorschau in BetterCam zeigt weiterhin dein Kamerabild, nicht die Bühne.
+- Übertragen wird nur das Bild. Ton und Stimme der Figur gehören nicht dazu.
+- HyprAvatar zeichnet mit 1920 × 1080 Pixeln und bis zu 60 FPS. Bei einem anderen Ausgabeformat skaliert BetterCam.
 
 Eine Figur in HyprAvatar kann dich auch nachmachen: Kopf, Blinzeln und Lächeln. In HyprAvatar **Figur → Mach mich
 nach** wählen und in der ersten Sekunde geradeaus schauen, damit BetterCam deine normale Haltung lernt. Für die
@@ -787,6 +797,8 @@ AVCaptureDevice → AVCaptureVideoDataOutput
         ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
         └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream → Video-Apps / Browser
 
+HyprAvatar-Bühne → StageReceiver (H.264 über Unix-Socket) → StageCamera → dieselbe Sink-Queue
+
 Lokaler Videoclip → ModelComparisonRunner → Masken und Messwerte im Vergleichsfenster
 ```
 
@@ -835,6 +847,11 @@ Lokaler Videoclip → ModelComparisonRunner → Masken und Messwerte im Vergleic
   virtuelle Kamera aufzuhalten. Bei verdecktem Kamerabild sind beide Bildhälften schwarz.
   Beim Wechsel zwischen Livebild und Abwesenheitsbild verwirft BetterCam ausstehende
   Übertragungen und beginnt die nächste Bildfolge mit einem vollständigen Schlüsselbild.
+- **Bühne als Kamera:** Ist die Bühne als Kamera eingeschaltet und nutzt eine Video-App die virtuelle Kamera,
+  öffnet `StageReceiver` zusätzlich `output.sock`. HyprAvatar verbindet sich, erhält ein Byte mit der
+  gewünschten Bildrate und schickt H.264 im selben Paketformat wie `stage.sock`, nur in der Gegenrichtung.
+  `StageCamera` gibt immer nur das neueste Bild an die virtuelle Kamera weiter und überbrückt Lücken mit
+  `AwayPicture`. Weil die Erweiterung nur einen Producer annimmt, gibt `CaptureEngine` sie vor dem Wechsel frei.
 - **Shared/Face:** `FaceReader` misst mit Vision das größte Gesicht im Kamerabild, `FaceTracker` macht daraus ruhige
   Werte relativ zur Haltung der ersten Sekunde, `FaceFeed` sendet sie über `face.sock`. Verbindung und Prüfung
   des Empfängers teilt es sich mit `Shared/Stage`. Kommt ein Bild an, bevor das letzte gemessen ist, entfällt es.
@@ -942,6 +959,8 @@ Verwende für Löschtests ausschließlich entbehrliche Testkopien.
    Rückkehr mit und ohne Hintergrund. Prüfe beide Vorschauen und den virtuellen
    Ausgang auch während des Markierens. Bei verbundenem HyprAvatar müssen die
    Live-Figur verschwinden und neue Gesichtsbewegungen ausbleiben.
+   Schalte in einem Videogespräch **HyprAvatar-Bühne als Kamera** ein und schließe danach das Fenster von HyprAvatar.
+   Die Video-App muss erst die Bühne und dann das Abwesenheitsbild zeigen, nie dein Kamerabild.
 7. **Energiesparen.** Vergleiche bei gleichem Ausgabeformat die Verarbeitungsrate
    und die Stufe mit und ohne macOS-Stromsparmodus. Kontrolliere nach Entlastung
    die Rückkehr zur vollen Qualität und die unveränderten Modellvorgaben.
