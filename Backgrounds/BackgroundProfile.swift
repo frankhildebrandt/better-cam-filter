@@ -16,10 +16,10 @@ struct BackgroundProfile: Codable, Identifiable, Equatable, Sendable {
 
     func prompt(context: String) -> String {
         var sections = ["""
-        Erzeuge genau ein Hintergrundbild für eine virtuelle Webcam im Querformat 16:9.
-        Verwende das Bildgenerierungswerkzeug. Zeige keine Personen. Halte die Bildmitte ruhig,
-        da dort später eine Person eingeblendet wird. Erzeuge ein fertiges Bild, keine Anleitung.
-        """, "Profil „\(name)“"]
+            Erzeuge mit dem Bildgenerierungswerkzeug genau ein fertiges Hintergrundbild für eine Webcam im Querformat 16:9.
+            Wähle eine Perspektive auf Augenhöhe mit natürlicher Tiefenwirkung. Keine Personen, keine Kamera und keine Geräte im Vordergrund.
+            """]
+        if isValid { sections.append("Profil „\(name)“") }
         let instructions = prePrompt.trimmingCharacters(in: .whitespacesAndNewlines)
         if !instructions.isEmpty { sections.append("Feste Vorgaben für dieses Profil\n\(instructions)") }
         if !assets.isEmpty {

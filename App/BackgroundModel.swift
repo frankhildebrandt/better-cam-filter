@@ -10,7 +10,7 @@ final class BackgroundModel: ObservableObject {
     @Published private(set) var profiles: [BackgroundProfile] = []
     @Published var selectedProfileID: UUID? {
         didSet {
-            defaults.set(selectedProfileID?.uuidString, forKey: "backgroundProfileID")
+            defaults.set(selectedProfileID?.uuidString ?? "", forKey: "backgroundProfileID")
             if oldValue != selectedProfileID {
                 context = ""
                 resetResult()
@@ -18,6 +18,7 @@ final class BackgroundModel: ObservableObject {
         }
     }
     @Published var context = ""
+    @Published var design = BackgroundDesign()
     @Published var automaticallyStartServer: Bool {
         didSet {
             defaults.set(automaticallyStartServer, forKey: "codexAutomaticallyStartServer")
@@ -38,12 +39,10 @@ final class BackgroundModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var generatedImage: NSImage?
     @Published private var unsaved: (image: BackgroundImages.Prepared, name: String)?
-    @Published private(set) var library: [GeneratedBackground] = []
-    @Published private(set) var libraryError: String?
-    @Published private(set) var isLoadingImage = false
+    let library: BackgroundLibraryModel
+    var isLoadingImage: Bool { library.isLoadingImage }
     private let defaults: UserDefaults
     private let store: BackgroundProfileStore
-    private let libraryStore: BackgroundLibraryStore
     private let client: CodexBackgroundClient
     private var generation: Task<Void, Never>?
     private var generatedEntryID: UUID?
@@ -52,25 +51,30 @@ final class BackgroundModel: ObservableObject {
     var isCheckingConnection: Bool { connectionCheck == .checking }
     var invalidAddress: Bool { !automaticallyStartServer && Self.validatedAddress(serverAddress).isEmpty }
     var hasUnsavedImage: Bool { unsaved != nil }
-    var canGenerate: Bool { selectedProfile != nil && !invalidAddress && !isGenerating && !isCheckingConnection && !hasUnsavedImage }
+    var canGenerate: Bool {
+        design.canGenerate(notes: context, profile: selectedProfile)
+            && !invalidAddress && !isGenerating && !isCheckingConnection && !hasUnsavedImage
+    }
 
     init(store: BackgroundProfileStore = .applicationStore, defaults: UserDefaults = .standard,
          client: CodexBackgroundClient = CodexBackgroundClient()) {
         self.defaults = defaults
         self.store = store
         self.client = client
-        libraryStore = BackgroundLibraryStore(directory: store.directory)
+        library = BackgroundLibraryModel(directory: store.directory, defaults: defaults)
         automaticallyStartServer = defaults.object(forKey: "codexAutomaticallyStartServer") as? Bool ?? true
         let savedAddress = defaults.string(forKey: "codexServerAddress") ?? "ws://127.0.0.1:4500"
         serverAddress = Self.validatedAddress(savedAddress)
         if savedAddress != serverAddress { defaults.set(serverAddress, forKey: "codexServerAddress") }
         do {
             profiles = try store.load()
-            let saved = defaults.string(forKey: "backgroundProfileID").flatMap(UUID.init(uuidString:))
-            selectedProfileID = profiles.first(where: { $0.id == saved })?.id ?? profiles.first?.id
+            let saved = defaults.string(forKey: "backgroundProfileID")
+            selectedProfileID = saved == "" ? nil : profiles.first { $0.id.uuidString == saved }?.id ?? profiles.first?.id
         } catch { self.error = "Profile konnten nicht geladen werden: \(error.localizedDescription)" }
-        do { library = try libraryStore.load() }
-        catch { libraryError = "Mediathek konnte nicht geladen werden: \(error.localizedDescription)" }
+        library.onTrash = { [weak self] ids in
+            guard let self, let id = self.generatedEntryID, ids.contains(id) else { return }
+            self.resetResult()
+        }
     }
 
     private static func validatedAddress(_ address: String) -> String {
@@ -93,80 +97,12 @@ final class BackgroundModel: ObservableObject {
         if isCheckingConnection { connectionCheck = result }
     }
 
-    func imageURL(_ entry: GeneratedBackground) -> URL { libraryStore.imageURL(entry) }
-
-    func validatedImageURL(_ entry: GeneratedBackground) throws -> URL {
-        guard library.contains(where: { $0.id == entry.id }) else {
-            throw BackgroundError.message("Dieses Bild ist nicht mehr in der Mediathek.")
-        }
-        return try libraryStore.validatedImageURL(entry)
-    }
-
-    func libraryFileSizes() async throws -> [UUID: Int64] {
-        try await BackgroundImages.shared.fileSizes(for: library, in: libraryStore)
-    }
-
-    func exportPNG(_ entry: GeneratedBackground) async throws -> Data {
-        try await BackgroundImages.shared.exportPNG(entry, from: libraryStore)
-    }
-
-    func toggleFavorite(_ entry: GeneratedBackground) {
-        do {
-            library = try libraryStore.setFavorite(!entry.isFavorite, for: entry.id)
-            libraryError = nil
-        } catch { libraryError = "Favorit konnte nicht geändert werden. \(error.localizedDescription)" }
-    }
-
-    func deleteBackground(_ entry: GeneratedBackground, camera: CameraModel) {
-        // A selection may have changed since the confirmation dialog appeared.
-        guard !isLoadingImage, camera.backgroundLibraryID != entry.id else {
-            libraryError = "Das ausgewählte Bild ist geschützt. Wähle zuerst einen anderen Hintergrund."
-            return
-        }
-        do {
-            library = try libraryStore.delete(entry.id)
-            if generatedEntryID == entry.id { resetResult() }
-            libraryError = nil
-        } catch { libraryError = "„\(entry.name)“ konnte nicht gelöscht werden. \(error.localizedDescription)" }
-    }
-
     func references(for profile: BackgroundProfile, pending: [BackgroundAssetImport] = []) throws -> BackgroundReferences {
         try store.references(profile.assets, pending: pending)
     }
 
     func importBackground(_ url: URL, camera: CameraModel) async {
-        guard !isLoadingImage else { return }
-        let selection = camera.backgroundRevision
-        isLoadingImage = true
-        defer { isLoadingImage = false }
-        do {
-            let prepared = try await BackgroundImages.shared.prepare(url)
-            try saveBackground(prepared, name: url.deletingPathExtension().lastPathComponent,
-                               applyTo: selection == camera.backgroundRevision ? camera : nil)
-        } catch { if !Task.isCancelled { libraryError = error.localizedDescription } }
-    }
-
-    func select(_ entry: GeneratedBackground, camera: CameraModel) async {
-        guard !isLoadingImage else { return }
-        let selection = camera.backgroundRevision
-        isLoadingImage = true
-        defer { isLoadingImage = false }
-        do {
-            let image = try await BackgroundImages.shared.readPNG(validatedImageURL(entry))
-            try Task.checkCancellation()
-            guard selection == camera.backgroundRevision else { return }
-            camera.applyBackground(image, name: entry.name, libraryID: entry.id)
-            libraryError = nil
-        } catch {
-            if !Task.isCancelled { libraryError = "„\(entry.name)“ konnte nicht geöffnet werden." }
-        }
-    }
-
-    private func saveBackground(_ prepared: BackgroundImages.Prepared, name: String, applyTo camera: CameraModel?) throws {
-        try Task.checkCancellation()
-        library = try libraryStore.save(prepared.png, name: name)
-        libraryError = nil
-        camera?.applyBackground(prepared.image, name: name, libraryID: library.first?.id)
+        await library.importBatch([url], folderID: library.quickScope?.folderID, activateWith: camera)
     }
 
     func save(_ profile: BackgroundProfile, imports: [BackgroundAssetImport]) throws {
@@ -193,17 +129,21 @@ final class BackgroundModel: ObservableObject {
         status = ""
     }
 
-    func generate(camera: CameraModel) {
-        guard canGenerate, let profile = selectedProfile else { return }
+    func generate(camera: CameraModel, activate: Bool = true) {
+        guard canGenerate else { return }
         resetResult()
         do {
             // Avoid using a generation when a broken manifest would prevent saving the image.
-            _ = try libraryStore.load()
+            try library.reload()
         } catch {
             self.error = "Bitte zuerst die Mediathek prüfen. Sie konnte nicht gelesen werden. \(error.localizedDescription)"
             return
         }
-        let context = context
+        let profile = selectedProfile ?? BackgroundProfile()
+        let context = design.context(notes: self.context)
+        let title = design.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = design.scene?.rawValue ?? (profile.isValid ? "\(profile.name) · generiert" : "Freier Entwurf")
+        let name = title.isEmpty ? fallback : title
         let address = Self.validatedAddress(serverAddress)
         let automaticallyStartServer = automaticallyStartServer
         let selection = camera.backgroundRevision
@@ -217,19 +157,18 @@ final class BackgroundModel: ObservableObject {
                 let prepared = try await BackgroundImages.shared.prepare(data)
                 try Task.checkCancellation()
                 // A manual selection or switching the filter off takes precedence over a delayed result.
-                let activate = !isLoadingImage && selection == camera.backgroundRevision
+                let shouldActivate = activate && !isLoadingImage && selection == camera.backgroundRevision
                 generatedImage = NSImage(cgImage: prepared.image, size: .zero)
-                let name = "\(profile.name) · generiert"
                 do {
-                    try saveBackground(prepared, name: name, applyTo: activate ? camera : nil)
-                    generatedEntryID = library.first?.id
+                    try library.add(prepared, name: name, generated: true, activateWith: shouldActivate ? camera : nil)
+                    generatedEntryID = library.contents.images.first?.id
                 } catch {
                     unsaved = (prepared, name)
                     status = ""
                     self.error = "„\(name)“ konnte nicht gespeichert werden. \(error.localizedDescription)"
                     return
                 }
-                status = activate ? "In der Mediathek gespeichert und aktiviert."
+                status = shouldActivate ? "In der Mediathek gespeichert und aktiviert."
                                   : "In der Mediathek gespeichert. Deine aktuelle Auswahl bleibt bestehen."
             } catch {
                 if Task.isCancelled || error is CancellationError { status = "Generierung abgebrochen." }
@@ -241,8 +180,8 @@ final class BackgroundModel: ObservableObject {
     func retrySave() {
         guard let unsaved else { return }
         do {
-            try saveBackground(unsaved.image, name: unsaved.name, applyTo: nil)
-            generatedEntryID = library.first?.id
+            try library.add(unsaved.image, name: unsaved.name, generated: true, activateWith: nil)
+            generatedEntryID = library.contents.images.first?.id
             self.unsaved = nil
             error = nil
             status = "„\(unsaved.name)“ wurde in der Mediathek gespeichert."
@@ -264,16 +203,4 @@ final class BackgroundModel: ObservableObject {
     }
 
     func shutdown() { generation?.cancel(); client.shutdown() }
-}
-
-/// Share the image worker so file inspection and PNG validation stay off the UI thread.
-private extension BackgroundImages {
-    func fileSizes(for entries: [GeneratedBackground], in store: BackgroundLibraryStore) throws -> [UUID: Int64] {
-        try store.fileSizes(for: entries)
-    }
-
-    func exportPNG(_ entry: GeneratedBackground, from store: BackgroundLibraryStore) throws -> Data {
-        try Task.checkCancellation()
-        return try store.exportPNG(entry)
-    }
 }

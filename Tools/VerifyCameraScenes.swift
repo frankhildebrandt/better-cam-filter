@@ -16,7 +16,8 @@ enum VerifyCameraScenes {
         let stage = CameraChoice(id: "stage", name: "Bühne")
         try await checkDelayedSessionError()
         let session = SimulatedCameraSession()
-        let camera = CameraModel(defaults: defaults, cameras: [desk, stage], session: session)
+        let roomStore = RoomProfileStore(directory: fixture.directory.appendingPathComponent("Rooms"))
+        let camera = CameraModel(defaults: defaults, cameras: [desk, stage], session: session, roomStore: roomStore)
         camera.observeSessionErrors()
         let models = try SegmentationModelStore(root: fixture.directory.appendingPathComponent("Segmentation"))
         guard let modelURL = try models.importModel(from: fixture.compiled, displayName: "Testmaske").customModelURL else {
@@ -39,10 +40,11 @@ enum VerifyCameraScenes {
         let source = fixture.directory.appendingPathComponent("Studio.png")
         try png.write(to: source)
         await backgrounds.importBackground(source, camera: camera)
-        guard let entry = backgrounds.library.first else { throw CameraSceneError.image }
+        guard let entry = backgrounds.library.contents.images.first else { throw CameraSceneError.image }
         try FileManager.default.removeItem(at: source)
 
         camera.selectedCameraID = stage.id
+        precondition(camera.rooms.save(id: nil, name: "Bühnenraum", reference: nil))
         camera.outputConfiguration = .init(resolution: .hd720, frameRate: 60)
         camera.gestureConfiguration.enabled = true
         camera.assignReaction(nil, to: .peace)
@@ -81,6 +83,7 @@ enum VerifyCameraScenes {
         await scenes.activate(talk.id)
         precondition(scenes.error == nil && scenes.lastApplied == talk && !scenes.isSwitching)
         precondition(camera.selectedCameraID == stage.id && camera.outputConfiguration == talk.output)
+        precondition(camera.rooms.selected?.name == "Bühnenraum")
         precondition(camera.keepStrokes == [stroke] && camera.gestureConfiguration.enabled)
         precondition(camera.gestureConfiguration.reaction(for: .peace) == nil)
         precondition(camera.backgroundEnabled && camera.backgroundLibraryID == entry.id && camera.backgroundName == entry.name)
@@ -88,7 +91,7 @@ enum VerifyCameraScenes {
         precondition(CameraScene.Recognition(settings.configuration) == talk.recognition)
         precondition(camera.automaticPrivacy && camera.privacy.coversCamera && camera.absenceDelay == .short)
         precondition(camera.adaptivePowerSaving && camera.previewMask && !camera.isRunning)
-        let relaunched = CameraModel(defaults: defaults, cameras: [desk, stage])
+        let relaunched = CameraModel(defaults: defaults, cameras: [desk, stage], roomStore: roomStore)
         precondition(relaunched.selectedCameraID == stage.id && relaunched.outputConfiguration == talk.output)
         precondition(relaunched.gestureConfiguration == talk.gestures && relaunched.automaticPrivacy)
 
@@ -117,11 +120,12 @@ enum VerifyCameraScenes {
             let persisted = try models.load()
             precondition(!scenes.isSwitching && !settings.isBusy && !camera.isBusy && scenes.lastApplied == office)
             precondition(camera.selectedCameraID == desk.id && camera.outputConfiguration == office.output)
+            precondition(camera.rooms.cameraID == desk.id && camera.rooms.selected == nil)
             precondition(camera.keepStrokes.isEmpty && camera.gestureConfiguration == office.gestures)
             precondition(!camera.backgroundEnabled && camera.backgroundLibraryID == nil && camera.backgroundName == nil)
             precondition(camera.backgroundRevision == revision && camera.automaticPrivacy && camera.privacy.coversCamera)
             precondition(settings.configuration == previous && persisted == previous)
-            let saved = CameraModel(defaults: defaults, cameras: [desk, stage])
+            let saved = CameraModel(defaults: defaults, cameras: [desk, stage], roomStore: roomStore)
             precondition(saved.selectedCameraID == desk.id && saved.outputConfiguration == office.output)
             precondition(saved.gestureConfiguration == office.gestures && saved.automaticPrivacy)
         }
@@ -157,7 +161,7 @@ enum VerifyCameraScenes {
         let afterConflict = await session.starts
         precondition(afterConflict.count == restored.count && camera.isRunning)
 
-        let disconnected = CameraModel(defaults: defaults, cameras: [desk])
+        let disconnected = CameraModel(defaults: defaults, cameras: [desk], roomStore: roomStore)
         let unavailable = CameraSceneModel(camera: disconnected, backgrounds: backgrounds, settings: settings, store: store)
         await unavailable.activate(talk.id)
         precondition(unavailable.error?.contains(stage.name) == true && unavailable.lastAppliedID == nil)
@@ -177,7 +181,13 @@ enum VerifyCameraScenes {
         let afterFailure = await session.starts
         precondition(afterFailure.count == restored.count + 2 && afterFailure.last?.id == desk.id && camera.isRunning)
 
-        let storedImage = backgrounds.imageURL(entry)
+        // A trashed image is still on disk, but cannot be activated through a saved scene.
+        precondition(backgrounds.library.edit([entry.id], camera: camera) { $0.isTrashed = true })
+        await scenes.activate(talk.id)
+        precondition(scenes.error?.contains(CameraSceneError.image.localizedDescription) == true)
+        try checkOffice()
+        precondition(backgrounds.library.edit([entry.id], camera: camera) { $0.isTrashed = false })
+        let storedImage = try backgrounds.library.validatedImageURL(entry)
         try png.prefix(png.count / 2).write(to: storedImage)
         await scenes.activate(talk.id)
         precondition(scenes.error?.contains(CameraSceneError.image.localizedDescription) == true)

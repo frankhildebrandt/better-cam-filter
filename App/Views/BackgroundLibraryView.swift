@@ -2,75 +2,67 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct BackgroundLibraryView: View {
-    @ObservedObject var model: BackgroundModel
-    // Observe the two selection fields below. Preview frames must not refilter the library.
+    @ObservedObject var model: BackgroundLibraryModel
     let camera: CameraModel
     let scenes: CameraSceneModel
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedID: UUID?
+    @State private var filter: BackgroundFilter
+    @State private var selection = Set<UUID>()
+    @State private var cameraID: UUID?
     @State private var replacementEnabled = false
-    @State private var search = ""
-    @State private var favoritesOnly = false
+    @State private var importing = false
+    @State private var editing = false
+    @State private var deletion: Deletion?
     @State private var sizes: [UUID: Int64]?
-    @State private var deleting: GeneratedBackground?
     @State private var exporting: Task<Void, Never>?
     @State private var document: BackgroundPNG?
     @State private var showingExporter = false
     @State private var actionError: String?
 
-    private var results: [GeneratedBackground] {
-        model.library.filter { $0.matches(search, favoritesOnly: favoritesOnly) }
+    private struct Deletion {
+        let ids: Set<UUID>
+        let permanent: Bool
+        let warning: String
+    }
+
+    init(model: BackgroundLibraryModel, camera: CameraModel, scenes: CameraSceneModel,
+         initialScope: BackgroundFilter.Scope = .all) {
+        self.model = model
+        self.camera = camera
+        self.scenes = scenes
+        _filter = State(initialValue: BackgroundFilter(scope: initialScope))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Label("Mediathek", systemImage: "photo.on.rectangle.angled").font(.title2.bold())
-                if let sizes {
-                    let count = model.library.count
-                    let size = ByteCountFormatter.string(fromByteCount: sizes.values.reduce(0, +), countStyle: .file)
-                    Text(count == 1 ? "1 Bild · \(size)" : "\(count) Bilder · \(size)")
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if exporting != nil || model.isLoadingImage { ProgressView().controlSize(.small) }
-                Button("Fertig") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-            if let error = model.libraryError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(.orange).textSelection(.enabled)
-            }
-            if model.library.isEmpty {
-                ContentUnavailableView("Noch keine Bilder", systemImage: "photo.on.rectangle", description:
-                    Text("Importierte und erzeugte Hintergründe werden hier gespeichert und bleiben nach einem Neustart verfügbar."))
-            } else {
-                filters
-                let visible = results
-                if visible.isEmpty {
-                    ContentUnavailableView {
-                        Label(favoritesOnly && search.isEmpty ? "Noch keine Favoriten" : "Keine Treffer",
-                              systemImage: favoritesOnly ? "star" : "magnifyingglass")
-                    } description: {
-                        Text(favoritesOnly && search.isEmpty ? "Markiere Bilder mit dem Stern, um sie hier zu sammeln."
-                                                            : "Ändere den Suchbegriff oder zeige alle Bilder an.")
-                    } actions: {
-                        Button("Alle Bilder anzeigen") { favoritesOnly = false; search = "" }
+        let results = filter.results(in: model.contents)
+        let selected = results.filter { selection.contains($0.id) }
+        VStack(spacing: 0) {
+            header
+            Divider()
+            HStack(spacing: 0) {
+                BackgroundLibrarySidebar(model: model, scope: $filter.scope)
+                Divider()
+                VStack(spacing: 0) {
+                    toolbar(results)
+                    if let error = model.error {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange).textSelection(.enabled).padding(.horizontal)
                     }
-                } else {
-                    ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 196), spacing: 16)], spacing: 16) {
-                            ForEach(visible) { entry in libraryItem(entry) }
-                        }.padding(4)
-                    }
+                    grid(results)
                 }
-                Text("Ein Klick aufs Bild aktiviert es. Zum Löschen des ausgewählten Bildes wähle zuerst ein anderes aus.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
+            Divider()
+            actions(selected)
         }
-        .padding(24).frame(width: 756, height: 620)
-        .onReceive(camera.$backgroundLibraryID) { selectedID = $0 }
+        .frame(width: 900, height: 580)
+        .onReceive(camera.$backgroundLibraryID) { cameraID = $0 }
         .onReceive(camera.$backgroundEnabled) { replacementEnabled = $0 }
-        .task(id: model.library.map(\.id)) {
+        .onChange(of: filter.scope) { selection.removeAll() }
+        .onChange(of: results.map(\.id)) { selection.formIntersection($1) }
+        .sheet(isPresented: $editing) {
+            BackgroundMetadataEditor(model: model, camera: camera, entries: selected)
+        }
+        .task(id: model.contents.images.map(\.id)) {
             sizes = nil
             do {
                 let current = try await model.libraryFileSizes()
@@ -80,14 +72,19 @@ struct BackgroundLibraryView: View {
             }
         }
         .onDisappear { exporting?.cancel() }
-        .confirmationDialog("„\(deleting?.name ?? "")“ aus der Mediathek löschen?", isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), titleVisibility: .visible, presenting: deleting) { entry in
-            Button("Bild löschen", role: .destructive) { model.deleteBackground(entry, camera: camera) }
+        .confirmationDialog(deletion?.permanent == true ? "Auswahl endgültig löschen?" : "In den Papierkorb verschieben?",
+                            isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }),
+                            titleVisibility: .visible, presenting: deletion) { request in
+            Button(request.permanent ? "Endgültig löschen" : "In den Papierkorb", role: .destructive) {
+                if request.permanent { model.purge(request.ids) }
+                else { model.edit(request.ids, camera: camera) { $0.isTrashed = true } }
+            }
             Button("Abbrechen", role: .cancel) {}
-        } message: { entry in
-            let warning = scenes.deletionWarning { $0.backgroundID == entry.id }
-            Text("Das Bild vom \(entry.createdAt.formatted(date: .abbreviated, time: .standard)) wird dauerhaft entfernt. Importierte Originale bleiben erhalten.\(warning)")
+        } message: { request in
+            let detail = request.permanent
+                ? "Die ausgewählten Kopien werden aus BetterCam entfernt. Die Originaldateien bleiben erhalten."
+                : "Die ausgewählten Bilder lassen sich aus dem Papierkorb wiederherstellen."
+            Text(detail + request.warning)
         }
         .fileExporter(isPresented: $showingExporter, document: document, contentTypes: [.png],
                       defaultFilename: document?.name) { result in
@@ -105,81 +102,191 @@ struct BackgroundLibraryView: View {
         } message: {
             Text(actionError ?? "")
         }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+            do {
+                let urls = try result.get()
+                filter.query = ""
+                if filter.scope.folderID == nil { filter.scope = .all }
+                model.importImages(urls, folderID: filter.scope.folderID)
+            } catch {
+                if (error as? CocoaError)?.code != .userCancelled { model.error = error.localizedDescription }
+            }
+        }
     }
 
-    private var filters: some View {
-        HStack(spacing: 16) {
+    private var header: some View {
+        HStack(spacing: 12) {
+            Label("Mediathek", systemImage: "photo.on.rectangle.angled").font(.title2.bold())
+            if let sizes {
+                let count = model.contents.images.count
+                let size = ByteCountFormatter.string(fromByteCount: sizes.values.reduce(0, +), countStyle: .file)
+                Text(count == 1 ? "1 Bild · \(size)" : "\(count) Bilder · \(size)").foregroundStyle(.secondary)
+                    .help("Gesamte Mediathek einschließlich Papierkorb")
+            }
+            Spacer()
+            if exporting != nil || model.isLoadingImage { ProgressView().controlSize(.small) }
+            Button("Importieren …", systemImage: "square.and.arrow.down") { importing = true }
+                .disabled(model.isLoadingImage)
+                .help("Bilder in die Mediathek kopieren, ohne den Kamerahintergrund zu wechseln")
+            Button("Fertig") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+    }
+
+    private func toolbar(_ results: [GeneratedBackground]) -> some View {
+        HStack(spacing: 12) {
+            Text(results.count == 1 ? "1 Bild" : "\(results.count) Bilder").font(.headline)
+            Spacer()
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Nach Namen suchen", text: $search)
-                    .textFieldStyle(.plain)
-                if !search.isEmpty {
-                    Button("Suche löschen", systemImage: "xmark.circle.fill") { search = "" }
-                        .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                TextField("Name, Ordner oder Tag", text: $filter.query).textFieldStyle(.plain)
+                if !filter.query.isEmpty {
+                    Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Suche löschen")
                 }
             }
-            .padding(7).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-            Picker("Bilder anzeigen", selection: $favoritesOnly) {
-                Text("Alle").tag(false)
-                Text("Favoriten").tag(true)
+            .padding(7).frame(width: 226).background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
+            Menu {
+                Picker("Sortieren", selection: $filter.order) {
+                    ForEach(BackgroundFilter.Order.allCases, id: \.self) { Text($0.rawValue) }
+                }
+            } label: { Label("Sortieren", systemImage: "arrow.up.arrow.down") }
+            .fixedSize()
+            Button(selection.count == results.count && !results.isEmpty ? "Auswahl aufheben" : "Alle auswählen") {
+                selection = selection.count == results.count ? [] : Set(results.map(\.id))
             }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 190)
+            .disabled(results.isEmpty)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+    }
+
+    @ViewBuilder
+    private func grid(_ results: [GeneratedBackground]) -> some View {
+        if results.isEmpty {
+            if !filter.query.isEmpty || filter.scope == .favorites {
+                let favorites = filter.query.isEmpty
+                ContentUnavailableView {
+                    Label(favorites ? "Noch keine Favoriten" : "Keine Treffer",
+                          systemImage: favorites ? "star" : "magnifyingglass")
+                } description: {
+                    Text(favorites ? "Markiere Bilder mit dem Stern, um sie hier zu sammeln."
+                                   : "Ändere den Suchbegriff oder zeige alle Bilder an.")
+                } actions: {
+                    Button("Alle Bilder anzeigen") {
+                        filter.scope = .all
+                        filter.query = ""
+                    }
+                }
+            } else if filter.scope == .trash {
+                ContentUnavailableView("Papierkorb ist leer", systemImage: "trash")
+            } else {
+                ContentUnavailableView("Keine Bilder", systemImage: "photo.on.rectangle",
+                    description: Text("Importiere Bilder oder wähle einen anderen Bereich der Mediathek."))
+            }
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 188), spacing: 12)], spacing: 14) {
+                    ForEach(results) { entry in
+                        tile(entry)
+                    }
+                }
+                .padding(.horizontal, 14).padding(.bottom, 14)
+            }
+            .id(filter.scope)
         }
     }
 
-    private func libraryItem(_ entry: GeneratedBackground) -> some View {
-        let selected = selectedID == entry.id
-        let isActive = selected && replacementEnabled
-        let missing = sizes != nil && sizes?[entry.id] == nil
-        let favoriteTitle = entry.isFavorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"
-        return VStack(alignment: .leading, spacing: 8) {
-            Button { Task { await model.select(entry, camera: camera) } } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    BackgroundThumbnail(url: model.imageURL(entry), validate: { try model.validatedImageURL(entry) })
-                        .overlay(alignment: .bottomTrailing) {
-                            if selected {
-                                Label(isActive ? "Aktiv" : "Ausgewählt", systemImage: "checkmark.circle.fill")
-                                    .font(.caption.weight(.semibold)).padding(6)
-                                    .background(.regularMaterial, in: Capsule()).padding(6)
-                            }
+    private func tile(_ entry: GeneratedBackground) -> some View {
+        let status = replacementEnabled ? "Aktiv" : "Gewählt"
+        return BackgroundLibraryTile(entry: entry, model: model, cameraStatus: entry.id == cameraID ? status : nil,
+                                     bytes: sizes?[entry.id], missing: missing(entry), selection: $selection) {
+            model.edit([entry.id], camera: camera) { $0.isFavorite.toggle() }
+        }
+        .contextMenu {
+            if entry.isTrashed {
+                Button("Wiederherstellen") { model.edit([entry.id], camera: camera) { $0.isTrashed = false } }
+            } else {
+                activateButton(entry)
+                Button("Bearbeiten …") { selection = [entry.id]; editing = true }
+                exportButton(entry)
+                trashButton([entry.id])
+            }
+        }
+    }
+
+    private func missing(_ entry: GeneratedBackground) -> Bool {
+        sizes != nil && sizes?[entry.id] == nil
+    }
+
+    private func activateButton(_ entry: GeneratedBackground) -> some View {
+        Button("Als Hintergrund verwenden", systemImage: "video") { model.select(entry, camera: camera) }
+            .disabled(model.isLoadingImage || missing(entry))
+    }
+
+    private func exportButton(_ entry: GeneratedBackground) -> some View {
+        Button("Als PNG …", systemImage: "square.and.arrow.up") { export(entry) }
+            .disabled(exporting != nil || missing(entry))
+            .help("„\(entry.name)“ als PNG exportieren")
+    }
+
+    private func trashButton(_ ids: Set<UUID>) -> some View {
+        let inUse = cameraID.map(ids.contains) ?? false
+        return Button("In den Papierkorb", systemImage: "trash", role: .destructive) {
+            requestDeletion(ids, permanent: false)
+        }
+        .disabled(inUse || model.isLoadingImage || exporting != nil)
+        .help(inUse ? "Wähle zuerst einen anderen Hintergrund." : "In den Papierkorb verschieben")
+    }
+
+    /// Confirm irreversible deletions and any change that would break a saved camera scene.
+    private func requestDeletion(_ ids: Set<UUID>, permanent: Bool) {
+        let warning = scenes.deletionWarning { $0.backgroundID.map(ids.contains) ?? false }
+        if permanent || !warning.isEmpty {
+            deletion = Deletion(ids: ids, permanent: permanent, warning: warning)
+        } else {
+            model.edit(ids, camera: camera) { $0.isTrashed = true }
+        }
+    }
+
+    private func actions(_ selected: [GeneratedBackground]) -> some View {
+        HStack(spacing: 10) {
+            if selected.isEmpty {
+                Label("Wähle ein Bild aus. Mit ⌘-Klick kannst du mehrere auswählen.", systemImage: "cursorarrow.click")
+                    .foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                Text("\(selected.count) ausgewählt").foregroundStyle(.secondary)
+                Spacer()
+                if filter.scope == .trash {
+                    Button("Endgültig löschen …", role: .destructive) { requestDeletion(selection, permanent: true) }
+                        .disabled(exporting != nil || model.isLoadingImage)
+                    Button("Wiederherstellen", systemImage: "arrow.uturn.backward") {
+                        model.edit(selection, camera: camera) { $0.isTrashed = false }
+                    }.buttonStyle(.borderedProminent)
+                } else {
+                    trashButton(selection).labelStyle(.iconOnly)
+                    Menu("Verschieben", systemImage: "folder") {
+                        Button("Ohne Ordner") { model.edit(selection, camera: camera) { $0.folderID = nil } }
+                        Divider()
+                        ForEach(model.contents.folders) { folder in
+                            Button(folder.name) { model.edit(selection, camera: camera) { $0.folderID = folder.id } }
                         }
-                    Text(entry.name).font(.callout.weight(.medium)).lineLimit(1)
-                    HStack {
-                        Text(entry.createdAt, format: .dateTime.day().month().year().hour().minute())
-                        Spacer(minLength: 2)
-                        if let bytes = sizes?[entry.id] {
-                            Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        } else if missing {
-                            Text("Fehlt").foregroundStyle(.orange)
+                    }.fixedSize()
+                    Button(selected.count == 1 ? "Bearbeiten …" : "Tags hinzufügen …", systemImage: "tag") { editing = true }
+                    if selected.count == 1, let entry = selected.first {
+                        exportButton(entry)
+                        activateButton(entry)
+                            .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
+                    } else {
+                        let favorite = !selected.allSatisfy(\.isFavorite)
+                        Button(favorite ? "Zu Favoriten" : "Aus Favoriten entfernen", systemImage: "star") {
+                            model.edit(selection, camera: camera) { $0.isFavorite = favorite }
                         }
                     }
-                    .font(.caption).foregroundStyle(.secondary)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(model.isLoadingImage || missing)
-            .help("„\(entry.name)“ als Hintergrund verwenden")
-            .accessibilityValue(isActive ? "Aktiver Hintergrund" : selected ? "Ausgewählt" : "")
-            HStack(spacing: 8) {
-                Button(favoriteTitle, systemImage: entry.isFavorite ? "star.fill" : "star") {
-                    model.toggleFavorite(entry)
-                }
-                .labelStyle(.iconOnly).help(favoriteTitle)
-                .foregroundStyle(entry.isFavorite ? Color.orange : Color.secondary)
-                Spacer()
-                Button("Als PNG …", systemImage: "square.and.arrow.up") { export(entry) }
-                    .disabled(exporting != nil || missing)
-                    .accessibilityLabel("„\(entry.name)“ als PNG exportieren")
-                    .help("„\(entry.name)“ als PNG exportieren")
-                Button("Bild löschen …", systemImage: "trash", role: .destructive) { deleting = entry }
-                    .labelStyle(.iconOnly).disabled(selected || model.isLoadingImage || exporting != nil)
-                    .help(selected ? "Wähle zuerst ein anderes Bild." : "„\(entry.name)“ aus der Mediathek löschen")
-            }
-            .controlSize(.small)
         }
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(isActive ? Color.accentColor : .clear, lineWidth: 2))
+        .frame(height: 56).padding(.horizontal, 18)
     }
 
     private func export(_ entry: GeneratedBackground) {
@@ -214,31 +321,5 @@ private struct BackgroundPNG: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
-    }
-}
-
-struct BackgroundThumbnail: View {
-    let url: URL
-    var height: CGFloat = 112
-    var contentMode: ContentMode = .fill
-    var validate: (() throws -> URL)?
-    @State private var image: NSImage?
-
-    var body: some View {
-        Color.black.opacity(0.12)
-            .overlay {
-                if let image {
-                    Image(nsImage: image).resizable().aspectRatio(contentMode: contentMode)
-                } else {
-                    Image(systemName: "photo").font(.title2).foregroundStyle(.secondary)
-                }
-            }
-            .frame(height: height).clipShape(RoundedRectangle(cornerRadius: 8))
-            .task(id: url) {
-                image = nil
-                guard let thumbnail = try? await BackgroundImages.shared.read(validate?() ?? url, maxDimension: 512),
-                      !Task.isCancelled else { return }
-                image = NSImage(cgImage: thumbnail, size: .zero)
-            }
     }
 }

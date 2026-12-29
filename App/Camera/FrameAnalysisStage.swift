@@ -52,11 +52,14 @@ final class FrameAnalysisStage {
     }
     /// Rear gesture reactions need a person mask while they play.
     var reactionsNeedMask = false
+    var calibration: RoomCalibration?
     private let analyzer = SegmentationAnalyzer()
     private var nextFrame: TimeInterval = 0
     private var inputSize = CGSize.zero
 
     func reset() {
+        calibration?.report(.interrupted)
+        calibration = nil
         analyzer.reset()
         presence.reset()
         wasCovered = false
@@ -91,6 +94,13 @@ final class FrameAnalysisStage {
         }
         let needsMask = backgroundEnabled || stageEnabled || reactionsNeedMask
         let segmentation = needsMask && !privacy.coversCamera ? Result { try analyzer.analyze(foreground) } : nil
+        // A user-requested empty-room calibration also needs samples while the away picture is on.
+        if let calibration, backgroundEnabled {
+            let raw = try? segmentation?.get().rawPerson
+            if calibration.observe(foreground, at: time.seconds, person: raw ?? (try? analyzer.samplePerson(foreground))) {
+                self.calibration = nil
+            }
+        }
         if case .failure = segmentation { analyzer.reset() }
         return AnalyzedFrame(input: input, time: time, foreground: foreground, segmentation: segmentation,
                              privacy: privacy, quality: quality, privacyRevision: privacyPolicy.revision)

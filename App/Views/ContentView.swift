@@ -28,9 +28,10 @@ struct ContentView: View {
                             }
                         }
                         cameraControls
+                        RoomProfileControls(camera: camera, rooms: camera.rooms)
                         CameraSceneControls(model: scenes)
                         Divider()
-                        BackgroundControls(camera: camera, backgrounds: backgrounds,
+                        BackgroundControls(camera: camera, backgrounds: backgrounds, library: backgrounds.library,
                                            choosingBackground: $choosingBackground, showingGenerator: $showingGenerator,
                                            showingLibrary: $showingLibrary)
                     }
@@ -111,7 +112,8 @@ struct ContentView: View {
             BackgroundGeneratorView(model: backgrounds, camera: camera, scenes: scenes)
         }
         .sheet(isPresented: $showingLibrary) {
-            BackgroundLibraryView(model: backgrounds, camera: camera, scenes: scenes)
+            BackgroundLibraryView(model: backgrounds.library, camera: camera, scenes: scenes,
+                                  initialScope: backgrounds.library.quickScope ?? .all)
         }
         .onAppear { camera.previewAppeared(.mainWindow) }
         .onDisappear { camera.endPreview(.mainWindow) }

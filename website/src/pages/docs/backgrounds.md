@@ -25,50 +25,67 @@ BetterCam sendet nur die Protokollinitialisierung und trennt die Verbindung dana
 Nach spätestens 15 Sekunden endet die Prüfung. Sie startet keine Generierung, überträgt
 keine Profilinhalte und prüft weder die Anmeldung noch das verfügbare Bildkontingent.
 
-### Erstes Bild erzeugen
+### Ein Bild gestalten
 
-1. Unter **Einstellungen → Hintergründe** auf **Neues Profil …** klicken. Über **Profile verwalten …** im Generator gelangst du ebenfalls dorthin.
-2. Einen Profilnamen und bei Bedarf den **Pre-Prompt** mit den festen Vorgaben eintragen,
-   beispielsweise Raumstil, Farben oder Markenregeln.
-3. Optional über **Bilder hinzufügen …** Logos, Stilvorlagen und andere
-   Referenzbilder importieren. BetterCam erstellt PNG-Kopien ohne die EXIF- oder
-   GPS-Daten der Originaldateien. Die Kopien eines Profils dürfen für die Übertragung
-   zusammen höchstens 45 MiB groß sein. Fehlt ein Bild, ist es beschädigt oder wird das Limit überschritten,
-   hält BetterCam die Generierung vor dem Verbindungsaufbau an.
-4. **Profil speichern**, im Hauptfenster **Hintergrund erzeugen …** öffnen und das Profil auswählen.
-   Unter **Zusätzlicher Kontext** kannst du deine Wünsche für dieses Bild ergänzen.
-   Ein Profilwechsel leert dieses Feld.
-5. Unter **Anfrage und Referenzbilder ansehen** kannst du vor dem Senden den
-   vollständigen Text und die ausgewählten Referenzen prüfen.
-6. **Hintergrund erzeugen** klicken. Das fertige Bild wird in der Mediathek gespeichert
-   und als Kamerahintergrund aktiviert. Wenn du zwischenzeitlich das Bild wechselst oder
-   den Filter ausschaltest, behält BetterCam deine neuere Auswahl bei. Die Kamera muss
-   zum Generieren nicht laufen.
+1. Im Hauptfenster **Hintergrund erzeugen …** öffnen. Mit **Ohne Profil** genügt eine
+   Bildbeschreibung oder eine Szenenidee wie **Atelier**, **Alpen**, **Bibliothek** oder **Orbit**.
+2. Bei Bedarf Stil und Licht auswählen. Die **Sitzposition** bestimmt, wo Codex Platz
+   für Kopf und Schultern lassen soll. Die Silhouette zeigt den gewünschten Bereich.
+3. **Anfrage prüfen …** zeigt die Bildbeschreibung und die Namen der Referenzbilder.
+   Der optionale Name in der Mediathek bleibt lokal.
+4. **Hintergrund erzeugen** speichert das fertige Bild in der Mediathek. Wer während eines
+   Gesprächs experimentiert, kann **Nach dem Erzeugen aktivieren** ausschalten. BetterCam
+   merkt sich die Wahl. Die Kamera muss zum Erzeugen eines Bildes nicht laufen.
 
-Bei jeder Generierung werden Profilname, Pre-Prompt, Zusatzkontext und **alle**
-Referenzbilder des Profils über Codex an OpenAI übergeben. Laufende Kamerabilder
-bleiben auf dem Mac. Unter **Einstellungen → Hintergründe** kannst du Profile und
-ihre Referenzen bearbeiten oder löschen.
+Für wiederkehrende Vorgaben unter **Profile verwalten … → Neues Profil …** einen Namen
+und den **Pre-Prompt** eintragen. Über **Bilder hinzufügen …** lassen sich Logos und
+Stilvorlagen hinzufügen. BetterCam erstellt PNG-Kopien ohne EXIF- und GPS-Daten.
+Fehlt eine Referenz, ist sie beschädigt oder sind die Kopien zusammen größer als
+45 MiB, stoppt die Generierung vor dem Verbindungsaufbau.
+
+Bei jeder Generierung gehen die Beschreibung und bei gewähltem Profil dessen Name,
+Pre-Prompt und alle Referenzbilder über Codex an OpenAI. Kamerabilder bleiben lokal.
+Profile lassen sich unter **Einstellungen → Hintergründe** bearbeiten und löschen.
+Wechselst du während der Generierung das Bild oder schaltest du den Filter aus,
+behält BetterCam deine neuere Auswahl bei.
 
 ### Mediathek und Speicherung
 
-Die Seitenleiste zeigt die acht neuesten Bilder. Öffne **Alle Bilder …** oder im Generator
-**Mediathek öffnen …**. Ein Klick auf eine Miniatur aktiviert den Hintergrund. Für
-importierte Bilder und die folgenden Aktionen brauchst du weder Codex noch eine laufende Kamera.
+Im Hauptfenster zeigt **Schnellzugriff** bis zu vier Favoriten und füllt die übrigen
+der acht Plätze mit den neuesten Bildern. Im Dropdown kannst du auch **Alle Bilder**,
+**Favoriten**, **Generiert**, **Ohne Ordner**, einen Ordner oder einen Tag auswählen.
+Bei mehr als acht Treffern blätterst du mit den Pfeilen. BetterCam merkt sich den Filter
+und öffnet die Mediathek im gewählten Bereich. Ist ein Ordner ausgewählt, landen neue
+Importe aus dem Hauptfenster dort.
 
-- Such nach dem Bildnamen und grenze die Treffer mit **Favoriten** ein. Der Stern unter
-  einem Bild setzt oder entfernt die Markierung. **Alle Bilder anzeigen** setzt eine
-  erfolglose Suche samt Filter zurück.
-- Die Mediathek zeigt den Speicherbedarf insgesamt und pro Bild. **Als PNG …** exportiert
-  die gespeicherte Hintergrunddatei unverändert an den von dir gewählten Ort. Dabei
-  entsteht keine Aufnahme der Kamera.
-- Zum Löschen eines ausgewählten Bildes wähle zuerst ein anderes aus. Das gilt auch
-  bei ausgeschaltetem Filter. Der Papierkorb entfernt nach Bestätigung die lokale
-  Kopie. Die importierte Originaldatei bleibt erhalten. Steht am Bild **Fehlt**,
-  importiere es erneut und aktualisiere die betroffenen Szenen mit dem neuen Bild.
+Ein Klick auf die Miniatur aktiviert den Hintergrund sofort. Der Stern ändert nur den
+Favoritenstatus. Mit Rechtsklick → **Bearbeiten …** änderst du Namen, Ordner und Tags,
+während dein Kamerabild unverändert bleibt.
 
-Bilder und Favoriten bleiben nach einem Neustart und nach dem Löschen des zugehörigen
-Profils verfügbar. Ein vorhandenes `last-background.png` übernimmt BetterCam einmalig.
+In der **Mediathek …** ändert die Auswahl allein den Kamera-Ausgang nicht. Mit
+**Als Hintergrund verwenden** oder **⌘↩** wird das ausgewählte Bild aktiv.
+
+- **Importieren …** kopiert ein oder mehrere Bilder in den geöffneten Ordner der Mediathek.
+  Hochformatfotos berücksichtigen die hinterlegte Bildausrichtung.
+- Über das Ordnersymbol einen Ordner anlegen. Das Menü daneben benennt ihn um oder
+  entfernt ihn. Seine Bilder bleiben unter **Ohne Ordner** erhalten.
+- **Bearbeiten …** ändert Name, Ordner und kommaseparierte Tags. Über den Stern
+  markierst du Favoriten. Mit **⌘-Klick** oder den Auswahlkreisen lassen sich mehrere
+  Bilder verschieben, mit Tags versehen oder als Favoriten markieren.
+- Die Suche berücksichtigt Bildnamen, Ordner und Tags gleichzeitig. Sortiere nach
+  Datum oder Name. **Generiert** zeigt die mit dieser Version erzeugten Bilder.
+  Bei älteren Einträgen wurde die Herkunft noch nicht gespeichert.
+- Im **Papierkorb** kannst du Bilder wiederherstellen oder endgültig löschen.
+  Die ursprünglichen Dateien bleiben erhalten. Um den aktiven Hintergrund zu entfernen,
+  wähle zuerst ein anderes Bild. Das gilt auch bei ausgeschaltetem Filter. Eine
+  Szene mit einem Bild im Papierkorb lässt sich nach dem Wiederherstellen wieder laden.
+- Die Mediathek zeigt den Speicherbedarf und fehlende Bilder an. **Als PNG …** exportiert
+  das gespeicherte Bild unverändert. Dabei entsteht keine Aufnahme der Kamera.
+
+Beim ersten Speichern werden alte Mediathek-Einträge um die neuen Verwaltungsdaten
+ergänzt. Die Bilddateien behalten ihre bisherigen Namen und Speicherorte. Ein vorhandenes
+`last-background.png` wird einmalig übernommen. Auch nach dem Löschen eines Profils
+bleiben die damit erzeugten Bilder verfügbar.
 
 Kann BetterCam die Mediathek nicht lesen, startet es keine Generierung. Scheitert
 erst das Speichern, bleibt das fertige Bild bis zum Beenden der App im Arbeitsspeicher.

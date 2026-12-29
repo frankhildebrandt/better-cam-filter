@@ -55,6 +55,12 @@ enum VerifyCameraSettings {
         precondition(changes > 0 && changes <= 26)
         print("CameraModel settings: 60 FPS, all formats, persistence, invalid rates and notifications passed.")
 
+        try verifyLibraryEdits()
+        print("Library edits preserve the camera background and protect the active image.")
+        try verifyQuickList()
+        print("Quick list filters, saved choices and fallback after library changes passed.")
+        try await verifyRoomLearning()
+        print("Empty room capture, reference import, moving accessories and automatic view selection passed.")
         verifyPreviewRendering()
         print("Preview rendering passed for headless output, individual previews and shared previews.")
         verifyAnalysisCadence()
@@ -151,6 +157,73 @@ enum VerifyCameraSettings {
         }
     }
 
+    @MainActor
+    private static func verifyQuickList() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "BetterCamQuickList-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let store = BackgroundLibraryStore(directory: directory)
+        var folder = BackgroundFolder(name: "Büro")
+        _ = try store.update { try $0.saveFolder(folder) }
+        for index in 1...11 {
+            _ = try store.save(Data([1]), name: "Bild \(index)", folderID: folder.id, isGenerated: index == 2)
+        }
+        let model = BackgroundLibraryModel(directory: directory, defaults: defaults)
+        let camera = CameraModel()
+        let first = model.contents.images[0].id
+        precondition(model.quickAccess.count == 8)
+        model.quickScope = .favorites
+        precondition(model.quickAccess.isEmpty)
+        precondition(model.edit([first], camera: camera) { $0.isFavorite = true; $0.tags = ["Reise"] })
+        precondition(model.quickAccess.map(\.id) == [first])
+        model.quickScope = .generated
+        precondition(model.quickAccess.map(\.name) == ["Bild 2"])
+        model.quickScope = .folder(folder.id)
+        folder.name = "Studio"
+        precondition(model.update { try $0.saveFolder(folder) })
+        let reloaded = BackgroundLibraryModel(directory: directory, defaults: defaults)
+        precondition(reloaded.quickScope == .folder(folder.id) && reloaded.quickAccess.count == 11)
+        precondition(model.update { $0.removeFolder(folder.id) })
+        precondition(model.quickScope == nil && model.quickAccess.count == 8)
+        model.quickScope = .tag("Reise")
+        precondition(model.quickAccess.map(\.id) == [first])
+        precondition(model.edit([first], camera: camera) { $0.isTrashed = true })
+        precondition(model.quickScope == nil)
+        model.quickScope = .all
+        precondition(model.quickAccess.count == 10 && !model.quickAccess.contains { $0.isTrashed })
+        precondition(camera.backgroundLibraryID == nil && !camera.backgroundEnabled)
+    }
+
+    @MainActor
+    private static func verifyLibraryEdits() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = BackgroundLibraryModel(directory: directory)
+        let camera = CameraModel()
+        let context = CIContext()
+        let frame = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
+        let png = context.pngRepresentation(of: frame, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())!
+        let image = BackgroundImages.Prepared(image: context.createCGImage(frame, from: frame.extent)!, png: png)
+        try model.add(image, name: "Studio", activateWith: camera)
+        let id = model.contents.images[0].id
+        try model.add(image, name: "See", generated: true, activateWith: nil)
+        precondition(camera.backgroundLibraryID == id)
+        precondition(model.edit([id], camera: camera) { $0.name = "Büro"; $0.isFavorite = true })
+        precondition(camera.backgroundName == "Büro" && model.quickAccess.first?.id == id)
+        precondition(!model.edit([id], camera: camera) { $0.isTrashed = true })
+        precondition(camera.backgroundEnabled && camera.backgroundLibraryID == id)
+        camera.backgroundEnabled = false
+        precondition(!model.edit([id], camera: camera) { $0.isTrashed = true })
+        precondition(camera.backgroundLibraryID == id)
+        camera.applyBackground(image.image, name: "Extern")
+        precondition(model.edit([id], camera: camera) { $0.isTrashed = true })
+        precondition(camera.backgroundLibraryID == nil && model.quickAccess.count == 1)
+    }
+
     private static func verifyUnsegmentedFramesNeverExposeTheRoom() throws {
         let configuration = OutputConfiguration()
         var input: CVPixelBuffer?
@@ -166,7 +239,7 @@ enum VerifyCameraSettings {
         let withoutBackground = try processor.process(frame(nil))
         processor.background = CIImage(color: .blue).cropped(to: configuration.bounds)
         let unsegmented = try processor.process(frame(nil))
-        let analyzed = frame(.success(SegmentationAnalysis(primary: mask, supportingPerson: nil)))
+        let analyzed = frame(.success(SegmentationAnalysis(primary: mask, supportingPerson: nil, rawPerson: mask)))
         let segmented = try processor.process(analyzed)
         precondition(withoutBackground != nil && unsegmented == nil && segmented != nil)
         precondition(processor.backgroundMask != nil)

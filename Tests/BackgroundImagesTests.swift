@@ -41,6 +41,9 @@ struct BackgroundImagesTests {
         let reopened = try await images.prepare(generated.png)
         #expect(reopened.image.width == imported.image.width)
         #expect(reopened.image.height == imported.image.height)
+        try imported.png.write(to: url, options: .atomic)
+        let loaded = try await images.readPNG(url)
+        #expect(loaded.width == imported.image.width && loaded.height == imported.image.height)
     }
 
     @Test func invalidInputsAreRejected() async {
@@ -48,6 +51,12 @@ struct BackgroundImagesTests {
         await #expect(throws: BackgroundError.self) { try await images.prepare(Data([0, 1, 2])) }
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         await #expect(throws: BackgroundError.self) { try await images.references([missing]) }
+        await #expect(throws: BackgroundError.self) { try await images.readPNG(missing) }
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await images.prepare(Data())
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
     }
 
     @Test func partialPNGIsRejectedForImagesReferencesAndThumbnails() async throws {

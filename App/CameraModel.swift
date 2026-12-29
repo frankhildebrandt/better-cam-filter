@@ -17,7 +17,11 @@ final class CameraModel: ObservableObject {
     @Published var selectedCameraID: String {
         didSet {
             defaults.set(selectedCameraID, forKey: "selectedCameraID")
-            if oldValue != selectedCameraID { clearKeepStrokes() }
+            if oldValue != selectedCameraID {
+                cancelRoomLearning()
+                setRoomPreview(false)
+                rooms.useCamera(selectedCameraID)
+            }
         }
     }
     @Published private(set) var preview: CGImage?
@@ -72,8 +76,10 @@ final class CameraModel: ObservableObject {
     @Published private var storedOutputConfiguration: OutputConfiguration
 
     init(defaults: UserDefaults = .standard, cameras: [CameraChoice] = [], session: (any CameraSession)? = nil,
-         stageOutputSocket: URL? = CameraConfiguration.stageOutputSocket) {
+         stageOutputSocket: URL? = CameraConfiguration.stageOutputSocket,
+         roomStore: RoomProfileStore = .applicationStore) {
         self.defaults = defaults
+        rooms = RoomProfileModel(store: roomStore)
         suppliedSession = session
         self.stageOutputSocket = stageOutputSocket
         showsStage = defaults.bool(forKey: "virtualCameraShowsStage")
@@ -87,12 +93,24 @@ final class CameraModel: ObservableObject {
         storedOutputConfiguration = defaults.data(forKey: "outputConfiguration").flatMap {
             try? JSONDecoder().decode(OutputConfiguration.self, from: $0)
         }?.sanitized ?? OutputConfiguration()
+        rooms.useCamera(selectedCameraID)
+        rooms.learningChanged = { [weak self] in
+            guard let self else { return }
+            self.engine.setRoomLearning(self.rooms.learningSetups)
+        }
+        rooms.selectionChanged = { [weak self] in
+            guard let self else { return }
+            self.isEditingKeepMask = false
+            self.clearKeepStrokes()
+            self.setSegmentationConfiguration(self.segmentationConfiguration)
+        }
     }
 
     private func updatePrivacy() {
         privacy = automaticPrivacy ? .checking : .off
         if automaticPrivacy {
             preview = nil
+            roomPreview = nil
             outputPreview = nil
             isEditingKeepMask = false
         }
@@ -112,6 +130,11 @@ final class CameraModel: ObservableObject {
             }
         }
     }
+    let rooms: RoomProfileModel
+    private var segmentationConfiguration = SegmentationConfiguration()
+    @Published private(set) var roomPreview: CGImage?
+    private var showingRoomPreview = false
+    private var learningTask: Task<Void, Never>?
     @Published private(set) var keepStrokes: [KeepStroke] = []
     @Published var brushRadius = 0.025
     @Published var previewMask: Bool {
@@ -130,7 +153,12 @@ final class CameraModel: ObservableObject {
         didSet {
             backgroundRevision &+= 1
             engine.setBackground(backgroundEnabled ? backgroundImage : nil)
-            if !backgroundEnabled { isEditingKeepMask = false }
+            if !backgroundEnabled {
+                rooms.finishLearning()
+                if rooms.report(.searching) { clearKeepStrokes() }
+                isEditingKeepMask = false
+                endRoomPreview()
+            }
         }
     }
 
@@ -190,7 +218,19 @@ final class CameraModel: ObservableObject {
     private lazy var engine = CaptureEngine(stage: stage, face: face) { [weak self] update in
         guard let self, self.isRunning, update.permit.isCurrent else { return }
         // @Published emits even for unchanged values. Most frames only change a visible image.
-        if self.preview !== update.preview { self.preview = update.preview }
+        if self.backgroundEnabled {
+            if self.rooms.report(update.roomDetection) {
+                self.isEditingKeepMask = false
+                self.clearKeepStrokes()
+            }
+            self.rooms.reportLearning(update.learningReport)
+        }
+        if self.showingRoomPreview, !update.privacy.coversCamera {
+            if self.roomPreview !== update.roomPreview { self.roomPreview = update.roomPreview }
+        } else if update.roomPreview == nil {
+            if self.roomPreview != nil { self.roomPreview = nil }
+            if self.preview !== update.preview { self.preview = update.preview }
+        }
         if self.outputPreview !== update.outputPreview { self.outputPreview = update.outputPreview }
         if self.outputConnected != update.outputConnected { self.outputConnected = update.outputConnected }
         if self.error != update.error { self.error = update.error }
@@ -319,6 +359,7 @@ final class CameraModel: ObservableObject {
     }
 
     func endPreview(_ source: PreviewSource) {
+        if source == .mainWindow { endRoomPreview() }
         if source == .gestures {
             rehearsingGestures = false
             outputPreview = nil
@@ -384,6 +425,9 @@ final class CameraModel: ObservableObject {
     private func stopCapture() async {
         sessionMonitor.invalidate()
         isRunning = false
+        rooms.finishLearning()
+        if rooms.report(.searching) { clearKeepStrokes() }
+        endRoomPreview()
         isEditingKeepMask = false
         preview = nil
         outputPreview = nil
@@ -402,6 +446,17 @@ final class CameraModel: ObservableObject {
         backgroundLibraryID = libraryID
         backgroundEnabled = true
         error = nil
+    }
+
+    /// Rename the current selection without restarting segmentation. Only forget a disabled image.
+    func updateBackgroundName(_ name: String?) {
+        if let name {
+            if name != backgroundName { backgroundName = name }
+        } else if !backgroundEnabled {
+            backgroundImage = nil
+            backgroundName = nil
+            backgroundLibraryID = nil
+        }
     }
 
     /// Reuse a running session for same-device switches. A new source or format
@@ -483,7 +538,77 @@ final class CameraModel: ObservableObject {
     }
 
     func setSegmentationConfiguration(_ configuration: SegmentationConfiguration) {
-        engine.setSegmentationConfiguration(configuration)
+        segmentationConfiguration = configuration
+        engine.setSegmentationConfiguration(configuration, roomMode: rooms.mode, learning: rooms.learningSetups)
+    }
+
+    func setRoomPreview(_ enabled: Bool) {
+        showingRoomPreview = enabled && isRunning && backgroundEnabled
+        if !showingRoomPreview { roomPreview = nil }
+        engine.setRoomPreview(showingRoomPreview)
+    }
+
+    private func endRoomPreview() {
+        guard showingRoomPreview || rooms.progress != nil else { return }
+        setRoomPreview(false)
+        cancelRoomLearning()
+    }
+
+    func startRoomLearning() {
+        guard showingRoomPreview else { return }
+        startLearning(.emptyRoom)
+    }
+
+    func startRoomRecognition() {
+        startLearning(.view)
+    }
+
+    func importRoomReference(_ url: URL) {
+        cancelRoomLearning()
+        let session = rooms.beginLearning()
+        learningTask = Task { [weak self] in
+            do {
+                let reference = try await RoomReference.read(url)
+                self?.rooms.receive(.reference(reference), session: session)
+            } catch {
+                self?.rooms.receive(.failed(error.localizedDescription), session: session)
+            }
+        }
+    }
+
+    private func startLearning(_ target: RoomLearningTarget) {
+        guard isRunning, backgroundEnabled else {
+            rooms.error = "Starte die Kamera und aktiviere einen Hintergrund."
+            return
+        }
+        cancelRoomLearning()
+        let session = rooms.beginLearning()
+        learningTask = Task { [weak self] in
+            if target == .emptyRoom {
+                for seconds in (1...5).reversed() {
+                    self?.rooms.receive(.countdown(seconds), session: session)
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                }
+            }
+            guard !Task.isCancelled else { return }
+            self?.rooms.receive(.progress(0), session: session)
+            self?.engine.learnRoom(target) { [weak self] update in
+                Task { @MainActor [weak self] in
+                    self?.rooms.receive(update, session: session)
+                }
+            }
+            do { try await Task.sleep(for: .seconds(12)) } catch { return }
+            guard let self, self.rooms.progress != nil else { return }
+            self.engine.cancelRoomLearning()
+            self.rooms.receive(.interrupted, session: session)
+        }
+    }
+
+    func cancelRoomLearning() {
+        learningTask?.cancel()
+        learningTask = nil
+        engine.cancelRoomLearning()
+        rooms.cancelLearning()
     }
 
     func addKeepStroke(_ stroke: KeepStroke) {
@@ -513,5 +638,6 @@ final class CameraModel: ObservableObject {
         face.stop()
         stageCamera.stop()
         engine.shutdown()
+        rooms.finishLearning()
     }
 }

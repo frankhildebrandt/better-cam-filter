@@ -15,7 +15,7 @@ xcodebuild -project BetterCam.xcodeproj -scheme BetterCam \
 # Bildverarbeitung, Videovergleich, Modellverwaltung, Szenen, Mediathek und Codex
 swift test
 
-# Controller und SwiftUI-Bindings samt Szenenwechsel, Gestentest, Privatsphäre und Energiesparen
+# Controller und SwiftUI-Bindings samt Raumprofilen, Mediathek, Szenenwechsel, Gestentest, Privatsphäre und Energiesparen
 python3 Tools/verify_camera_settings.py
 
 # Tests der Release-Skripte ohne Signiermaterial
@@ -29,20 +29,24 @@ bash Tools/ci/verify_bundle.sh build/ci/Build/Products/Release/BetterCam.app
 
 # Synthetische Messung der Maskenverarbeitung ohne Kamera und Modell-Download
 mkdir -p build
-swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/BenchmarkMasks.swift -o build/benchmark-masks
+swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library Shared/*.swift Shared/*/*.swift Tools/BenchmarkMasks.swift -o build/benchmark-masks
 build/benchmark-masks
 
 # Virtuellen Ausgang als separater Client prüfen (aktivierte Extension und laufende Kamera erforderlich):
 swiftc -swift-version 6 -parse-as-library Shared/CameraConfiguration.swift Shared/VideoBuffers.swift App/Camera/CMIOProperties.swift Tools/VerifyVirtualCamera.swift -o /tmp/verify-virtual-camera
 /tmp/verify-virtual-camera
 
+# Zubehörverarbeitung mit synthetischen 1080p-Bildern messen
+swiftc -O -whole-module-optimization -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/BenchmarkAccessories.swift -o /tmp/benchmark-accessories
+/tmp/benchmark-accessories
+
 # Vergleich aus einem lokalen Kamerabild (optional: Screenshot-Crop in Pixeln ab links oben):
-swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
+swiftc -O -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
 /tmp/inspect-mask /path/to/camera.png build/mask-evaluation
 # /tmp/inspect-mask /path/to/window.png build/mask-evaluation 336 136 681 383
 
 # Optionaler echter Netzwerk-/Modelltest (lädt beide Katalogmodelle, etwa 181 MB):
-swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/VerifyModelCatalog.swift -o /tmp/verify-model-catalog
+swiftc -O -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/VerifyModelCatalog.swift -o /tmp/verify-model-catalog
 /tmp/verify-model-catalog build/catalog-verification --all
 ```
 
@@ -58,9 +62,17 @@ Zubehörmessung umfasst das Rendern und Auslesen der Maske. Kamera, Modellvorher
 und virtueller Ausgang sind ausgenommen. Für Vergleiche denselben Mac mit ähnlicher
 Systemlast verwenden.
 
+Das Werkzeug `benchmark-accessories` misst die Verarbeitung einer Szene mit Stuhl
+und bewegtem Mikrofon. Es wertet je Auflösung 60 Bilder nach zehn Aufwärmbildern aus.
+
 Das Diagnosewerkzeug `inspect-mask` erzeugt `before.png`, `after.png` und `mask.png` lokal und
-schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository;
-der Ausgabeordner `build/` ist ignoriert. Die Tests decken unter anderem Stuhl,
+schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository.
+Der Ausgabeordner `build/` ist ignoriert.
+
+Die Profiltests prüfen unter anderem eine hohe Lehne, einen schrägen Mikrofonarm,
+wechselnde Helligkeit, verdecktes oder entferntes Zubehör und getrennte Kameraauswahlen.
+Der Controller-Test prüft auch Fotoimport, Leerraumaufnahme, die bewegte Zubehörmaske
+und das Verwerfen verspäteter Ergebnisse abgebrochener Lernläufe. Die Tests decken unter anderem Stuhl,
 Arm, farbiges Kabel, kurze Verbinder, unveränderte weiche Personenränder und
 abgelehnte dunkle Hintergrundflächen ab. Zeitliche Regressionstests prüfen positive
 Erkennung bei Farbdrift, kurze Erkennungslücken, bestätigte Entfernung, bewegte

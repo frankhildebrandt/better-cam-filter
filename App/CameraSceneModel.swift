@@ -36,7 +36,7 @@ final class CameraSceneModel: ObservableObject {
     }
 
     private func checkAvailability() throws {
-        if camera.isBusy || settings.isBusy || backgrounds.isGenerating || backgrounds.isLoadingImage {
+        if camera.isBusy || settings.isBusy || backgrounds.isGenerating || backgrounds.library.isLoadingImage {
             throw CameraSceneError.busy
         }
     }
@@ -63,9 +63,9 @@ final class CameraSceneModel: ObservableObject {
             try checkAvailability()
             let chosen = camera.cameras.first { $0.id == camera.selectedCameraID }
             guard chosen != nil || camera.selectedCameraID.isEmpty else { throw CaptureError.missingCamera }
-            let image = camera.backgroundEnabled ? backgrounds.library.first { $0.id == camera.backgroundLibraryID } : nil
+            let image = camera.backgroundEnabled ? backgrounds.library.contents.images.first { !$0.isTrashed && $0.id == camera.backgroundLibraryID } : nil
             if camera.backgroundEnabled && image == nil { throw CameraSceneError.unsaved }
-            if let image { _ = try backgrounds.validatedImageURL(image) }
+            if let image { _ = try backgrounds.library.validatedImageURL(image) }
             let scene = CameraScene(id: id ?? UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                     cameraID: camera.selectedCameraID, cameraName: chosen?.name ?? "Aktuelle Kamera",
                                     output: camera.outputConfiguration, backgroundID: image?.id, backgroundName: image?.name,
@@ -118,11 +118,11 @@ final class CameraSceneModel: ObservableObject {
             let gestures = camera.gestureConfiguration
             let marks = camera.keepStrokes
             let selection = camera.backgroundRevision
-            let entry = backgrounds.library.first { $0.id == scene.backgroundID }
+            let entry = backgrounds.library.contents.images.first { !$0.isTrashed && $0.id == scene.backgroundID }
             let image: CGImage?
             if scene.backgroundID != nil {
                 guard let entry else { throw CameraSceneError.image }
-                do { image = try await BackgroundImages.shared.readPNG(backgrounds.validatedImageURL(entry)) }
+                do { image = try await BackgroundImages.shared.readPNG(backgrounds.library.validatedImageURL(entry)) }
                 catch is CancellationError { throw CancellationError() }
                 catch { throw CameraSceneError.image }
             } else { image = nil }
@@ -133,8 +133,8 @@ final class CameraSceneModel: ObservableObject {
                 guard camera.selectedCameraID == source, camera.outputConfiguration == output,
                       camera.gestureConfiguration == gestures, camera.keepStrokes == marks,
                       selection == camera.backgroundRevision, previous == settings.configuration,
-                      !settings.isBusy, !backgrounds.isLoadingImage, !backgrounds.isGenerating else { throw CameraSceneError.changed }
-                if let entry { _ = try backgrounds.validatedImageURL(entry) }
+                      !settings.isBusy, !backgrounds.library.isLoadingImage, !backgrounds.isGenerating else { throw CameraSceneError.changed }
+                if let entry { _ = try backgrounds.library.validatedImageURL(entry) }
             }) {
                 try settings.applyScene(prepared)
             }

@@ -5,6 +5,51 @@ struct AccessoryRegionsTests {
     private let width = 100
     private let height = 60
 
+    @Test func grayBackrestNeedsSustainedContactAlongTheBody() {
+        var rgba = canvas()
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        for y in 12..<60 { for x in 40..<60 { alpha[y * width + x] = 255 } }
+        paint(&rgba, x: 60..<75, y: 16..<59, color: [116, 110, 114])
+        paint(&rgba, x: 22..<37, y: 16..<59, color: [116, 110, 114])
+        paint(&rgba, x: 37..<40, y: 42..<45, color: [116, 110, 114])
+        paint(&rgba, x: 0..<40, y: 47..<50, color: [40, 40, 40])
+
+        let result = AccessoryRegions.refine(rgba: rgba, alpha: alpha, width: width, height: height)
+        #expect(result[22 * width + 68] == 255)
+        #expect(result[48 * width + 14] == 255)
+        #expect(result[22 * width + 26] == 0)
+    }
+
+    @Test func longBoomCanMeetTheShoulderAboveTheLowerTorso() {
+        var rgba = canvas()
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        for y in 10..<60 { for x in 40..<60 { alpha[y * width + x] = 255 } }
+        paint(&rgba, x: 0..<39, y: 28..<32, color: [35, 32, 34])
+        paint(&rgba, x: 33..<39, y: 25..<32, color: [27, 27, 27])
+        paint(&rgba, x: 61..<69, y: 26..<31, color: [35, 32, 34])
+        paint(&rgba, x: 61..<100, y: 13..<16, color: [35, 32, 34])
+
+        let result = AccessoryRegions.refine(rgba: rgba, alpha: alpha, width: width, height: height)
+        #expect(result[31 * width + 8] == 255)
+        #expect(result[26 * width + 35] == 255)
+        #expect(result[28 * width + 65] == 0)
+        #expect(result[14 * width + 85] == 0)
+    }
+
+    @Test func chairAndBoomConnectedThroughDarkShirtAreJudgedSeparately() {
+        var rgba = canvas()
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        paint(&rgba, x: 40..<60, y: 14..<60, color: [28, 30, 32])
+        for y in 14..<60 { for x in 40..<60 { alpha[y * width + x] = 255 } }
+        paint(&rgba, x: 60..<82, y: 12..<60, color: [50, 50, 52])
+        paint(&rgba, x: 0..<40, y: 41..<46, color: [20, 23, 25])
+
+        let result = AccessoryRegions.refine(rgba: rgba, alpha: alpha, width: width, height: height)
+        #expect(result[16 * width + 72] == 255)
+        #expect(result[43 * width + 12] == 255)
+        #expect(result[36 * width + 12] == 0)
+    }
+
     @Test func diagonalRunsPreserveContactOrderAndBoundsAcrossRegions() {
         let labels: [UInt8] = [
             1, 1, 0, 1, 0, 2,
@@ -19,12 +64,11 @@ struct AccessoryRegionsTests {
         // The first nearest contact wins ties when bridging to a person.
         #expect(regions.map(\.pixels) == [[0, 1, 8, 3, 13, 15, 16, 23], [5, 11], [18]])
         for region in regions {
-            let bounds = region.bounds
             let xs = region.pixels.map { $0 % 6 }, ys = region.pixels.map { $0 / 6 }
-            #expect(bounds.left == xs.min())
-            #expect(bounds.right == xs.max())
-            #expect(bounds.top == ys.min())
-            #expect(bounds.bottom == ys.max())
+            #expect(region.left == xs.min())
+            #expect(region.right == xs.max())
+            #expect(region.top == ys.min())
+            #expect(region.bottom == ys.max())
         }
     }
 

@@ -55,6 +55,9 @@ final class CameraSessionMonitor: Sendable {
 struct CaptureUpdate: Sendable {
     let preview: CGImage?
     let outputPreview: CGImage?
+    let roomPreview: CGImage?
+    let roomDetection: RoomDetection
+    let learningReport: RoomLearningReport?
     let outputConnected: Bool
     let error: String?
     let inputResolution: String
@@ -90,6 +93,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var visiblePreviews = Set<PreviewSource>()
     private var previewOriginal = false
     private var previewMask = false
+    private var roomPreview = false
     private var statisticsStarted: TimeInterval = 0
     private var processedFrames = 0
     private var framesPerSecond = 0
@@ -146,6 +150,20 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         analysisQueue.async { self.analysis.backgroundEnabled = image != nil }
     }
 
+    /// Switch between model settings and a camera-specific Vision profile between two analyzed frames.
+    func setSegmentationConfiguration(_ configuration: SegmentationConfiguration, roomMode: RoomMode,
+                                      learning: [UUID: RoomLearningSetup]) {
+        let effective = roomMode.usesVision ? SegmentationConfiguration(appleSettings: configuration.appleSettings) : configuration
+        analysisQueue.async {
+            self.analysis.segmentationConfiguration = effective
+            self.queue.async {
+                self.processor.segmentationConfiguration = effective
+                self.processor.roomMode = roomMode
+                self.processor.configureLearning(learning)
+            }
+        }
+    }
+
     /// Settings are enqueued on both queues. Suppress composition until analysis has
     /// drained all preceding work, including frames that still carry the previous mask.
     func beginSceneChange() {
@@ -170,6 +188,18 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 }
             }
         }
+    }
+
+    func setRoomLearning(_ learning: [UUID: RoomLearningSetup]) {
+        analysisQueue.async { self.queue.async { self.processor.configureLearning(learning) } }
+    }
+
+    func learnRoom(_ target: RoomLearningTarget, report: @escaping @Sendable (RoomLearningUpdate) -> Void) {
+        analysisQueue.async { self.analysis.calibration = RoomCalibration(target: target, report: report) }
+    }
+
+    func cancelRoomLearning() {
+        analysisQueue.async { self.analysis.calibration = nil }
     }
 
     func setPrivacy(_ policy: PrivacyPolicy) {
@@ -224,17 +254,22 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
     }
 
-    func setSegmentationConfiguration(_ configuration: SegmentationConfiguration) {
-        queue.async { self.processor.segmentationConfiguration = configuration }
-        analysisQueue.async { self.analysis.segmentationConfiguration = configuration }
-    }
-
     func setKeepMask(_ image: CGImage?) {
         queue.async { self.processor.keepMask = image.map { CIImage(cgImage: $0) } }
     }
 
     func setPreviewOriginal(_ enabled: Bool) {
-        queue.async { self.previewOriginal = enabled }
+        queue.async {
+            self.previewOriginal = enabled
+            self.processor.learningSuspended = self.roomPreview || self.previewOriginal
+        }
+    }
+
+    func setRoomPreview(_ enabled: Bool) {
+        queue.async {
+            self.roomPreview = enabled
+            self.processor.learningSuspended = self.roomPreview || self.previewOriginal
+        }
     }
 
     func setPreviewMask(_ enabled: Bool) {
@@ -389,14 +424,17 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             }
             guard now >= nextPreview, let buffer = processed.imageBuffer else { return }
             nextPreview = now + (visiblePreviews.isEmpty ? 1 : 1.0 / 15.0)
-            let alternate = previewOriginal ? frame.foreground : (previewMask ? processor.backgroundMask : nil)
+            let alternate = (previewOriginal || roomPreview) ? frame.foreground : (previewMask ? processor.backgroundMask : nil)
             let previews = Self.renderPreviews(for: visiblePreviews, alternate: alternate,
                                                output: CIImage(cvPixelBuffer: buffer), localTest: processor.gesturePreview,
                                                privacy: processor.privacy) {
                 let preview = FrameComposition.preview($0.cropped(to: outputConfiguration.bounds), maxWidth: Self.previewMaxWidth)
                 return processor.context.createCGImage(preview, from: preview.extent)
             }
-            updates.send(CaptureUpdate(preview: previews.main, outputPreview: previews.gestures,
+            let showRoom = roomPreview && !processor.privacy.coversCamera
+            updates.send(CaptureUpdate(preview: showRoom ? nil : previews.main, outputPreview: previews.gestures,
+                                       roomPreview: showRoom ? previews.main : nil, roomDetection: processor.roomDetection,
+                                       learningReport: processor.learningReport,
                                        outputConnected: connected, error: outputError ?? stageError,
                                        inputResolution: "\(CVPixelBufferGetWidth(input)) × \(CVPixelBufferGetHeight(input))",
                                        framesPerSecond: framesPerSecond, detectedGesture: processor.detectedGesture,
@@ -405,7 +443,9 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         } catch {
             guard now >= nextPreview else { return }
             nextPreview = now + 1
-            updates.send(CaptureUpdate(preview: nil, outputPreview: nil, outputConnected: false, error: error.localizedDescription,
+            updates.send(CaptureUpdate(preview: nil, outputPreview: nil, roomPreview: nil,
+                                       roomDetection: processor.roomDetection, learningReport: nil,
+                                       outputConnected: false, error: error.localizedDescription,
                                        inputResolution: "\(CVPixelBufferGetWidth(input)) × \(CVPixelBufferGetHeight(input))",
                                        framesPerSecond: 0, detectedGesture: nil, gestureError: processor.gestureError,
                                        privacy: processor.privacy, permit: permit, quality: frame.quality))

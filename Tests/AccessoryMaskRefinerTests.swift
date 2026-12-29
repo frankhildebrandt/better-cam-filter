@@ -5,11 +5,46 @@ import Testing
 struct AccessoryMaskRefinerTests {
     private let context = CIContext()
 
+    @Test func lowResolutionDetectionPreservesFullResolutionPersonAndBothAccessories() {
+        let bounds = CGRect(x: 0, y: 0, width: 640, height: 360)
+        let body = CGRect(x: 256, y: 0, width: 128, height: 280)
+        let chair = CGRect(x: 384, y: 0, width: 140, height: 300)
+        let arm = CGRect(x: 0, y: 62, width: 256, height: 26)
+        let white = CIImage(color: .white).cropped(to: bounds)
+        let black = CIImage(color: .black).cropped(to: bounds)
+        let image = [body, chair, arm].reduce(white) { black.cropped(to: $1).composited(over: $0) }
+        let person = white.cropped(to: body).composited(over: black)
+        let strand = CGRect(x: 310, y: 280, width: 1, height: 14)
+        let full = white.cropped(to: strand).composited(over: person)
+        let raw = FrameComposition.alignMask(person, to: CGRect(x: 0, y: 0, width: 160, height: 90))
+        let analysis = SegmentationAnalysis(primary: full, supportingPerson: nil, rawPerson: raw)
+        let refiner = SegmentationRefiner(context: context)
+        var result = full
+        for frame in 0..<6 {
+            result = refiner.refine(analysis, image: image, time: Double(frame) / 30)
+        }
+        for (x, y) in [(310, 291), (421, 170), (84, 75)] {
+            #expect(pixels(result, in: CGRect(x: x, y: y, width: 1, height: 1))[0] > 240)
+        }
+        #expect(pixels(result, in: CGRect(x: 84, y: 100, width: 1, height: 1))[0] == 0)
+    }
+
     @Test func unboundedAndEmptyFramesPreserveTheOriginalMask() {
         let refiner = AccessoryMaskRefiner(context: context)
         let mask = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 32, height: 18))
         #expect(refiner.refine(mask: mask, image: CIImage.empty()) === mask)
         #expect(refiner.refine(mask: mask, image: CIImage(color: .white)) === mask)
+    }
+
+    @Test func onlyAccessoryDetectionSkipsColorReadbackInAnEmptyRoom() {
+        let bounds = CGRect(x: 0, y: 0, width: 32, height: 18)
+        let room = CIImage(color: .white).cropped(to: bounds)
+        let mask = CIImage(color: .black).cropped(to: bounds)
+        let calibration = AccessorySamples.render(context, image: room, mask: mask, width: 32)
+        let accessories = AccessorySamples.render(context, image: room, mask: mask, width: 32, requirePerson: true)
+        #expect(calibration.rgba.count == 32 * 18 * 4)
+        #expect(calibration.alpha == [UInt8](repeating: 0, count: 32 * 18))
+        #expect(accessories.rgba.isEmpty)
     }
 
     @Test func losingThePersonClearsTheRefinersHistoryBeforeTheNextFrame() {

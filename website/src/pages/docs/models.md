@@ -17,7 +17,9 @@ Einstellungen …** (`⌘,`). Im aktuellen Quellstand gibt es sechs Kategorien.
 - **Modelle** · Videovergleich, Download, Import und Verwaltung lokaler Core-ML-Modelle
 - **Hintergründe** · Generierungsprofile, Referenzbilder und Serververbindung
 
-Im Hauptfenster erreichst du Start und Stopp, Szenen, Mediathek und Schutzmarkierungen.
+Im Hauptfenster bleiben Start/Stopp, Szenen, Raumprofile, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
+Ein aktives Raumprofil nutzt die Personenerkennung von Apple Vision. Mit **Ohne Profil**
+gelten wieder das hier gewählte Modell und seine Maskeneinstellungen.
 
 ### Gesten-Reactions
 
@@ -81,13 +83,17 @@ Oberkörper empfiehlt sich **Person & Mikrofonaufbau**.
 
 | Aufnahme-Preset | Modell | Zubehörbreite | Geeignet für |
 | --- | --- | --- | --- |
+| Stuhl & Mikrofon · Schnell | Apple Vision | 512 Pixel | Bei niedriger Bildrate mit Stuhl und Mikrofon |
 | Person & Mikrofonaufbau | Apple Vision · Vordergrundobjekte | – | Person mit Mikrofon, Arm und Kabel als zusammenhängender Vordergrund, meist ohne Stuhl |
 | Mikrofon · Feine Kabel | Apple Vision | 1024 Pixel | Dünne Kabel, feine Streben und reflektierende Stecker |
 | Mikrofon · Ausgewogen | Apple Vision | 768 Pixel | Mikrofon und Arm, wenn die höchste Detailstufe die Bildrate zu stark senkt |
 | Videocall · Standard | Apple Vision | 512 Pixel | Breite Arme und geringeren Rechenaufwand |
 
-Die drei Presets für Apple Vision verwenden die präzise Personenmaske und ergänzen
-das Zubehör separat. **Person & Mikrofonaufbau** verwendet die Vordergrundmaske bei
+**Stuhl & Mikrofon · Schnell** nutzt die ausgewogene Vision-Qualität und reduziert
+auch die Personenanalyse auf 512 Pixel Breite. Feine Haare und Kabel können dabei
+verloren gehen. **Videocall · Standard**, **Mikrofon · Ausgewogen** und
+**Mikrofon · Feine Kabel** verwenden die präzise Personenmaske bei bis zu
+768 Pixeln Breite und ergänzen das Zubehör separat. **Person & Mikrofonaufbau** verwendet die Vordergrundmaske bei
 1920 Pixeln Analysebreite ohne Ergänzungen und schneidet nur ihren weichen Rand enger.
 In einer 32 Sekunden langen Schreibtischaufnahme (961 Bilder, 1080p, Apple M5 Pro)
 brauchte diese Maske im Median 14 ms pro Bild. **Mikrofon · Feine Kabel** lag mit

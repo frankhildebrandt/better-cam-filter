@@ -284,50 +284,67 @@ BetterCam sendet nur die Protokollinitialisierung und trennt die Verbindung dana
 Nach spätestens 15 Sekunden endet die Prüfung. Sie startet keine Generierung, überträgt
 keine Profilinhalte und prüft weder die Anmeldung noch das verfügbare Bildkontingent.
 
-### Erstes Bild erzeugen
+### Ein Bild gestalten
 
-1. Unter **Einstellungen → Hintergründe** auf **Neues Profil …** klicken. Über **Profile verwalten …** im Generator gelangst du ebenfalls dorthin.
-2. Einen Profilnamen und bei Bedarf den **Pre-Prompt** mit den festen Vorgaben eintragen,
-   beispielsweise Raumstil, Farben oder Markenregeln.
-3. Optional über **Bilder hinzufügen …** Logos, Stilvorlagen und andere
-   Referenzbilder importieren. BetterCam erstellt PNG-Kopien ohne die EXIF- oder
-   GPS-Daten der Originaldateien. Die Kopien eines Profils dürfen für die Übertragung
-   zusammen höchstens 45 MiB groß sein. Fehlt ein Bild, ist es beschädigt oder wird das Limit überschritten,
-   hält BetterCam die Generierung vor dem Verbindungsaufbau an.
-4. **Profil speichern**, im Hauptfenster **Hintergrund erzeugen …** öffnen und das Profil auswählen.
-   Unter **Zusätzlicher Kontext** kannst du deine Wünsche für dieses Bild ergänzen.
-   Ein Profilwechsel leert dieses Feld.
-5. Unter **Anfrage und Referenzbilder ansehen** kannst du vor dem Senden den
-   vollständigen Text und die ausgewählten Referenzen prüfen.
-6. **Hintergrund erzeugen** klicken. Das fertige Bild wird in der Mediathek gespeichert
-   und als Kamerahintergrund aktiviert. Wenn du zwischenzeitlich das Bild wechselst oder
-   den Filter ausschaltest, behält BetterCam deine neuere Auswahl bei. Die Kamera muss
-   zum Generieren nicht laufen.
+1. Im Hauptfenster **Hintergrund erzeugen …** öffnen. Mit **Ohne Profil** genügt eine
+   Bildbeschreibung oder eine Szenenidee wie **Atelier**, **Alpen**, **Bibliothek** oder **Orbit**.
+2. Bei Bedarf Stil und Licht auswählen. Die **Sitzposition** bestimmt, wo Codex Platz
+   für Kopf und Schultern lassen soll. Die Silhouette zeigt den gewünschten Bereich.
+3. **Anfrage prüfen …** zeigt die Bildbeschreibung und die Namen der Referenzbilder.
+   Der optionale Name in der Mediathek bleibt lokal.
+4. **Hintergrund erzeugen** speichert das fertige Bild in der Mediathek. Wer während eines
+   Gesprächs experimentiert, kann **Nach dem Erzeugen aktivieren** ausschalten. BetterCam
+   merkt sich die Wahl. Die Kamera muss zum Erzeugen eines Bildes nicht laufen.
 
-Bei jeder Generierung werden Profilname, Pre-Prompt, Zusatzkontext und **alle**
-Referenzbilder des Profils über Codex an OpenAI übergeben. Laufende Kamerabilder
-bleiben auf dem Mac. Unter **Einstellungen → Hintergründe** kannst du Profile und
-ihre Referenzen bearbeiten oder löschen.
+Für wiederkehrende Vorgaben unter **Profile verwalten … → Neues Profil …** einen Namen
+und den **Pre-Prompt** eintragen. Über **Bilder hinzufügen …** lassen sich Logos und
+Stilvorlagen hinzufügen. BetterCam erstellt PNG-Kopien ohne EXIF- und GPS-Daten.
+Fehlt eine Referenz, ist sie beschädigt oder sind die Kopien zusammen größer als
+45 MiB, stoppt die Generierung vor dem Verbindungsaufbau.
+
+Bei jeder Generierung gehen die Beschreibung und bei gewähltem Profil dessen Name,
+Pre-Prompt und alle Referenzbilder über Codex an OpenAI. Kamerabilder bleiben lokal.
+Profile lassen sich unter **Einstellungen → Hintergründe** bearbeiten und löschen.
+Wechselst du während der Generierung das Bild oder schaltest du den Filter aus,
+behält BetterCam deine neuere Auswahl bei.
 
 ### Mediathek und Speicherung
 
-Die Seitenleiste zeigt die acht neuesten Bilder. Öffne **Alle Bilder …** oder im Generator
-**Mediathek öffnen …**. Ein Klick auf eine Miniatur aktiviert den Hintergrund. Für
-importierte Bilder und die folgenden Aktionen brauchst du weder Codex noch eine laufende Kamera.
+Im Hauptfenster zeigt **Schnellzugriff** bis zu vier Favoriten und füllt die übrigen
+der acht Plätze mit den neuesten Bildern. Im Dropdown kannst du auch **Alle Bilder**,
+**Favoriten**, **Generiert**, **Ohne Ordner**, einen Ordner oder einen Tag auswählen.
+Bei mehr als acht Treffern blätterst du mit den Pfeilen. BetterCam merkt sich den Filter
+und öffnet die Mediathek im gewählten Bereich. Ist ein Ordner ausgewählt, landen neue
+Importe aus dem Hauptfenster dort.
 
-- Such nach dem Bildnamen und grenze die Treffer mit **Favoriten** ein. Der Stern unter
-  einem Bild setzt oder entfernt die Markierung. **Alle Bilder anzeigen** setzt eine
-  erfolglose Suche samt Filter zurück.
-- Die Mediathek zeigt den Speicherbedarf insgesamt und pro Bild. **Als PNG …** exportiert
-  die gespeicherte Hintergrunddatei unverändert an den von dir gewählten Ort. Dabei
-  entsteht keine Aufnahme der Kamera.
-- Zum Löschen eines ausgewählten Bildes wähle zuerst ein anderes aus. Das gilt auch
-  bei ausgeschaltetem Filter. Der Papierkorb entfernt nach Bestätigung die lokale
-  Kopie. Die importierte Originaldatei bleibt erhalten. Steht am Bild **Fehlt**,
-  importiere es erneut und aktualisiere die betroffenen Szenen mit dem neuen Bild.
+Ein Klick auf die Miniatur aktiviert den Hintergrund sofort. Der Stern ändert nur den
+Favoritenstatus. Mit Rechtsklick → **Bearbeiten …** änderst du Namen, Ordner und Tags,
+während dein Kamerabild unverändert bleibt.
 
-Bilder und Favoriten bleiben nach einem Neustart und nach dem Löschen des zugehörigen
-Profils verfügbar. Ein vorhandenes `last-background.png` übernimmt BetterCam einmalig.
+In der **Mediathek …** ändert die Auswahl allein den Kamera-Ausgang nicht. Mit
+**Als Hintergrund verwenden** oder **⌘↩** wird das ausgewählte Bild aktiv.
+
+- **Importieren …** kopiert ein oder mehrere Bilder in den geöffneten Ordner der Mediathek.
+  Hochformatfotos berücksichtigen die hinterlegte Bildausrichtung.
+- Über das Ordnersymbol einen Ordner anlegen. Das Menü daneben benennt ihn um oder
+  entfernt ihn. Seine Bilder bleiben unter **Ohne Ordner** erhalten.
+- **Bearbeiten …** ändert Name, Ordner und kommaseparierte Tags. Über den Stern
+  markierst du Favoriten. Mit **⌘-Klick** oder den Auswahlkreisen lassen sich mehrere
+  Bilder verschieben, mit Tags versehen oder als Favoriten markieren.
+- Die Suche berücksichtigt Bildnamen, Ordner und Tags gleichzeitig. Sortiere nach
+  Datum oder Name. **Generiert** zeigt die mit dieser Version erzeugten Bilder.
+  Bei älteren Einträgen wurde die Herkunft noch nicht gespeichert.
+- Im **Papierkorb** kannst du Bilder wiederherstellen oder endgültig löschen.
+  Die ursprünglichen Dateien bleiben erhalten. Um den aktiven Hintergrund zu entfernen,
+  wähle zuerst ein anderes Bild. Das gilt auch bei ausgeschaltetem Filter. Eine
+  Szene mit einem Bild im Papierkorb lässt sich nach dem Wiederherstellen wieder laden.
+- Die Mediathek zeigt den Speicherbedarf und fehlende Bilder an. **Als PNG …** exportiert
+  das gespeicherte Bild unverändert. Dabei entsteht keine Aufnahme der Kamera.
+
+Beim ersten Speichern werden alte Mediathek-Einträge um die neuen Verwaltungsdaten
+ergänzt. Die Bilddateien behalten ihre bisherigen Namen und Speicherorte. Ein vorhandenes
+`last-background.png` wird einmalig übernommen. Auch nach dem Löschen eines Profils
+bleiben die damit erzeugten Bilder verfügbar.
 
 Kann BetterCam die Mediathek nicht lesen, startet es keine Generierung. Scheitert
 erst das Speichern, bleibt das fertige Bild bis zum Beenden der App im Arbeitsspeicher.
@@ -384,7 +401,9 @@ Einstellungen …** (`⌘,`). Im aktuellen Quellstand gibt es sechs Kategorien.
 - **Modelle** · Videovergleich, Download, Import und Verwaltung lokaler Core-ML-Modelle
 - **Hintergründe** · Generierungsprofile, Referenzbilder und Serververbindung
 
-Im Hauptfenster erreichst du Start und Stopp, Szenen, Mediathek und Schutzmarkierungen.
+Im Hauptfenster bleiben Start/Stopp, Szenen, Raumprofile, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
+Ein aktives Raumprofil nutzt die Personenerkennung von Apple Vision. Mit **Ohne Profil**
+gelten wieder das hier gewählte Modell und seine Maskeneinstellungen.
 
 ### Gesten-Reactions
 
@@ -448,13 +467,17 @@ Oberkörper empfiehlt sich **Person & Mikrofonaufbau**.
 
 | Aufnahme-Preset | Modell | Zubehörbreite | Geeignet für |
 | --- | --- | --- | --- |
+| Stuhl & Mikrofon · Schnell | Apple Vision | 512 Pixel | Bei niedriger Bildrate mit Stuhl und Mikrofon |
 | Person & Mikrofonaufbau | Apple Vision · Vordergrundobjekte | – | Person mit Mikrofon, Arm und Kabel als zusammenhängender Vordergrund, meist ohne Stuhl |
 | Mikrofon · Feine Kabel | Apple Vision | 1024 Pixel | Dünne Kabel, feine Streben und reflektierende Stecker |
 | Mikrofon · Ausgewogen | Apple Vision | 768 Pixel | Mikrofon und Arm, wenn die höchste Detailstufe die Bildrate zu stark senkt |
 | Videocall · Standard | Apple Vision | 512 Pixel | Breite Arme und geringeren Rechenaufwand |
 
-Die drei Presets für Apple Vision verwenden die präzise Personenmaske und ergänzen
-das Zubehör separat. **Person & Mikrofonaufbau** verwendet die Vordergrundmaske bei
+**Stuhl & Mikrofon · Schnell** nutzt die ausgewogene Vision-Qualität und reduziert
+auch die Personenanalyse auf 512 Pixel Breite. Feine Haare und Kabel können dabei
+verloren gehen. **Videocall · Standard**, **Mikrofon · Ausgewogen** und
+**Mikrofon · Feine Kabel** verwenden die präzise Personenmaske bei bis zu
+768 Pixeln Breite und ergänzen das Zubehör separat. **Person & Mikrofonaufbau** verwendet die Vordergrundmaske bei
 1920 Pixeln Analysebreite ohne Ergänzungen und schneidet nur ihren weichen Rand enger.
 In einer 32 Sekunden langen Schreibtischaufnahme (961 Bilder, 1080p, Apple M5 Pro)
 brauchte diese Maske im Median 14 ms pro Bild. **Mikrofon · Feine Kabel** lag mit
@@ -646,7 +669,8 @@ Eine Szene merkt sich Kamera, Ausgabeauflösung und Bildrate, das gewählte Mode
 Einstellungen, Gesten samt Zuordnungen und Schutzmarkierungen. Nur bei eingeschalteter
 Hintergrundersetzung speichert sie die Kennung des Bilds in der Mediathek. Ohne Filter
 zeigt die Szene den realen Hintergrund. Automatische Privatsphäre und Energiesparen
-gelten für alle Szenen. Die Datei `BetterCam/Scenes.json` im Application-Support-Ordner
+gelten für alle Szenen. Die Auswahl des Raumprofils bleibt an die jeweilige Kamera
+gebunden. Die Datei `BetterCam/Scenes.json` im Application-Support-Ordner
 der App enthält weder Bildkopien noch Modellgewichte.
 
 Bei gleicher Kamera und gleichem Format läuft die Aufnahme weiter. BetterCam verwirft
@@ -698,7 +722,91 @@ Das Ausgabeformat und die gespeicherten Modellprofile bleiben unverändert. Die
 virtuelle Kamera kann Bilder wiederholen. Prüfe bei niedriger Bildrate die aktuelle
 Stufe und den macOS-Stromsparmodus.
 
+### Raumprofile und bewegliches Zubehör
+
+Für einen Drehstuhl oder schwenkbaren Mikrofonarm nutzt BetterCam ein Bild des leeren
+Raums. Stuhl und Arm können sich danach bewegen. Leichtes Kamerawackeln und wechselndes
+Licht gleicht BetterCam aus. Lege für jeden anderen Blickwinkel ein eigenes Profil an.
+
+1. Öffne **Raumprofil → Lernmodus …** und gib dem Profil einen Namen. Ein bestehendes
+   Profil änderst du über **Bearbeiten oder neu lernen …**.
+2. Wähle **Mit Zubehör** und entferne Stuhl, Mikrofonarm und Personen aus dem Bild.
+3. Über **Foto laden …** kannst du ein ungespiegeltes Foto aus demselben
+   Kamerawinkel importieren. Das geht auch bei ausgeschalteter Kamera. BetterCam
+   berücksichtigt die Bildausrichtung und schneidet das Foto mittig auf 16∶9 zu.
+4. Für eine direkte Aufnahme aktiviere einen Ersatzhintergrund, starte die Kamera
+   und wähle **Aufnehmen · 5 s Vorlauf**. Verlasse während des Countdowns den Ausschnitt.
+   Anschließend richtet BetterCam zwölf Bilder aus etwa anderthalb Sekunden am ersten Bild aus
+   und mittelt passende Bildbereiche. Bei erkannten Personen oder deutlicher Bewegung
+   verwirft BetterCam die Aufnahme.
+5. Vergleiche **Referenz** und **Livebild**. Wenn der Ausschnitt übereinstimmt, wähle
+   **Profil speichern**. Die virtuelle Kamera erhält während des Lernens weiterhin das
+   gefilterte Bild. Bei aktiver automatischer Privatsphäre verdeckt das Abwesenheitsbild
+   die Ausgabe, sobald du den Raum verlässt. Die angeforderte Referenzaufnahme läuft
+   lokal weiter.
+
+Das Profil enthält eine verkleinerte Farbaufnahme des leeren Raums mit 512 × 288 Pixeln.
+Sie bleibt lokal auf dem Mac. BetterCam übermittelt sie auch bei der Bildgenerierung
+nicht an Codex. Ein Wechsel zu **Nur Person** entfernt die Referenz nach Bestätigung.
+Diese Einstellung eignet sich auch für unterwegs, ganz ohne Aufnahme.
+
+BetterCam richtet die Referenz für jedes Kamerabild an sichtbaren Raumkanten aus. Bei
+512 × 288 Pixeln sucht die App bis zu fünf Pixel Versatz pro Achse. Neu sichtbare Ränder
+außerhalb der Referenz bleiben unberücksichtigt. Das ausgegebene Video behält seinen
+ursprünglichen Ausschnitt. Die App gleicht Belichtung, Weißabgleich und allmähliche
+Helligkeitsunterschiede zwischen den Bildseiten aus. Zur Personenmaske kommen veränderte
+Flächen, deren Form und Lage zu einer Lehne oder zu Mikrofonteilen passen. An der alten
+Position verschwindet die Ergänzung, sobald der Raum dort wieder sichtbar ist.
+Bei einer stark abweichenden Ansicht entfällt die Ergänzung. Für ältere Zubehörprofile
+arbeitet die laufende Zubehörsuche, bis du ein leeres Referenzbild hinterlegst.
+
+Auch Schatten, andere Personen und veränderte Gegenstände in Körpernähe können im
+Video erscheinen. Ähnlich gefärbtes Zubehör kann fehlen. Prüfe die Vorschau vor
+einem Anruf. Nach einem Kameraschwenk, automatischem Bildausschnitt oder stark
+verändertem Licht solltest du die Referenz erneuern. Manuelle Schutzmarkierungen
+bleiben ortsfest und werden beim Profilwechsel entfernt.
+
+### Im Betrieb weiterlernen
+
+Bei Profilen mit einem Leerraumfoto ist **Raumprofil → Im Betrieb weiterlernen**
+standardmäßig eingeschaltet. Sobald Kamera und Ersatzhintergrund aktiv sind, lernt
+BetterCam langsame lokale Helligkeitsänderungen, etwa das Licht einer Schreibtischlampe.
+**Lernbereit** bedeutet, dass BetterCam auf genügend stabile Beobachtungen wartet.
+Bei **Lernt weiter** werden geeignete Bereiche laufend ausgewertet.
+
+Zweimal pro Sekunde prüft BetterCam 32 × 18 Bereiche der ausgerichteten Aufnahme.
+Erkannte Personen, Zubehör und manuell geschützte Bereiche bleiben ausgespart.
+Erst nach vier übereinstimmenden Beobachtungen ändert sich ein Wert schrittweise um
+höchstens zwei Helligkeitsstufen. Insgesamt sind es maximal 16 Stufen je Richtung.
+Bei einem unsicheren Raumtreffer oder während einer neuen Leerraumaufnahme pausiert
+das Lernen. Ein grundlegend neuer Blickwinkel braucht weiterhin eine eigene Referenz.
+
+Pro Referenz speichert BetterCam nur die 576 Korrekturwerte zusätzlich auf diesem Mac.
+Leerraumfoto und Erkennungsmuster bleiben unverändert. Aus dem laufenden Video kommen
+keine weiteren Fotos hinzu. Wenn du **Im Betrieb weiterlernen** ausschaltest, bleiben
+die bisherigen Korrekturen aktiv. **Lernfortschritt zurücksetzen …** löscht sie für
+dieses Profil. Bei eingeschaltetem Lernen beginnt die Anpassung anschließend von vorn.
+
+### Automatische Profilwahl
+
+Wähle **Raumprofil → Automatisch**. Bei laufender Kamera und aktivem Ersatzhintergrund
+zeigt die Seitenleiste den erkannten Profilnamen. Die Einstellung bleibt pro Kamera
+gespeichert. Ein Klick auf ein konkretes Profil oder **Ohne Profil** beendet die Automatik.
+
+Für Zubehörprofile gewinnt BetterCam das Raummuster aus der leeren Referenz. Im Modus
+**Nur Person** kannst du über **Blickwinkel merken** ein Muster ohne Raumfoto speichern.
+Das Muster enthält 144 Byte relativer Helligkeitsvergleiche. Bei der Erkennung bleiben
+erkannte Personen und angrenzende Bildbereiche ausgespart. Vor einer einfarbigen
+Wand oder bei sehr ähnlichen Ansichten kann die Zuordnung offenbleiben.
+
+BetterCam prüft die Raumstruktur zweimal pro Sekunde. Für Zubehörprofile muss zusätzlich
+genug vom leeren Hintergrund übereinstimmen. Drei eindeutige Treffer bestätigen die
+Auswahl. Kurz verdeckte Bereiche führen so nicht sofort zu einem Wechsel. Fehlt dauerhaft
+ein eindeutiger Treffer, bleibt die stabilisierte Personenmaske aktiv.
+
 ### Person und Zubehör erkennen
+
+Mit **Raumprofil → Ohne Profil** kannst du die Erkennung selbst konfigurieren.
 
 **Einstellungen → Bilderkennung → Zubehör → Person + Zubehör** ist bei Apple Vision der Standard. Die genaue Vision-Personenmaske
 bildet die Basis für die gezielte Zubehörerkennung. **Nur Person** verwendet
@@ -714,8 +822,12 @@ bleiben, wenn sie in der feineren Analyse mit der Wand verschmelzen.
 
 **Stuhl & Mikrofon ergänzen** ist im Objektmodus standardmäßig aktiv. Ein lokaler
 Algorithmus sucht zusammenhängende dunkle, wenig gesättigte Flächen nahe der bereits
-erkannten Person. Schmale farbige Komponenten ergänzen beispielsweise ein Kabel;
-schmale dunkle Strukturen können einen Mikrofonarm oder ein schwarzes Anschlusskabel bilden.
+erkannten Person. Verbindet ein dunkles Oberteil Stuhl und Mikrofon zu einer zu großen
+Fläche, prüft BetterCam die sichtbaren Teile außerhalb der Person getrennt. Eine kompakte
+graue Rückenlehne braucht über viele Bildzeilen Kontakt zu einer Körperseite. Ein langer
+waagerechter Mikrofonarm kann auch auf Schulterhöhe anschließen.
+Schmale farbige Komponenten ergänzen beispielsweise ein Kabel.
+Schmale dunkle Strukturen können einen Mikrofonarm oder ein schwarzes Anschlusskabel bilden.
 Die Suche folgt mehreren verbundenen Teilen. Helle Reflexe im Stecker brauchen einen
 weitgehend erhaltenen Rand mit grauen Metallpixeln. Beim Vergrößern der Zubehörmaske
 dienen die Helligkeitskanten des aktuellen Kamerabildes als Führung. Neue unabhängige Zubehörbereiche
@@ -829,7 +941,9 @@ Lokaler Videoclip → ModelComparisonRunner → Masken und Messwerte im Vergleic
   Masken-Compositing und Sample-Puffer. Masken werden in normalisierten Koordinaten
   auf das bereits zugeschnittene Kamerabild abgebildet, ohne erneuten Aspect-Fill-Crop.
   `AccessoryMaskRefiner` begrenzt die Analysebreite auf die gewählte Zubehör-Auflösung.
-  `AccessoryRegions` ergänzt begrenzt verbundene Komponenten. `AccessoryTemporalFilter`
+  Für die Suche nach Zubehör liest BetterCam die ursprüngliche Vision-Maske, sofern
+  keine Maskenkorrektur vorliegt. Die Kantenverfeinerung der Personenmaske läuft so
+  erst für die Ausgabe. `AccessoryRegions` ergänzt begrenzt verbundene Komponenten. `AccessoryTemporalFilter`
   bestätigt nur zusätzliche Zubehörpixel; die aktuelle hochauflösende Personenmaske
   und explizite Schutzbereiche bleiben davon unabhängig.
   Weitere Filter werden vor dem Rendern in `FrameProcessor` ergänzt und gelten
@@ -875,7 +989,7 @@ xcodebuild -project BetterCam.xcodeproj -scheme BetterCam \
 # Bildverarbeitung, Videovergleich, Modellverwaltung, Szenen, Mediathek und Codex
 swift test
 
-# Controller und SwiftUI-Bindings samt Szenenwechsel, Gestentest, Privatsphäre und Energiesparen
+# Controller und SwiftUI-Bindings samt Raumprofilen, Mediathek, Szenenwechsel, Gestentest, Privatsphäre und Energiesparen
 python3 Tools/verify_camera_settings.py
 
 # Tests der Release-Skripte ohne Signiermaterial
@@ -889,20 +1003,24 @@ bash Tools/ci/verify_bundle.sh build/ci/Build/Products/Release/BetterCam.app
 
 # Synthetische Messung der Maskenverarbeitung ohne Kamera und Modell-Download
 mkdir -p build
-swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/BenchmarkMasks.swift -o build/benchmark-masks
+swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library Shared/*.swift Shared/*/*.swift Tools/BenchmarkMasks.swift -o build/benchmark-masks
 build/benchmark-masks
 
 # Virtuellen Ausgang als separater Client prüfen (aktivierte Extension und laufende Kamera erforderlich):
 swiftc -swift-version 6 -parse-as-library Shared/CameraConfiguration.swift Shared/VideoBuffers.swift App/Camera/CMIOProperties.swift Tools/VerifyVirtualCamera.swift -o /tmp/verify-virtual-camera
 /tmp/verify-virtual-camera
 
+# Zubehörverarbeitung mit synthetischen 1080p-Bildern messen
+swiftc -O -whole-module-optimization -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/BenchmarkAccessories.swift -o /tmp/benchmark-accessories
+/tmp/benchmark-accessories
+
 # Vergleich aus einem lokalen Kamerabild (optional: Screenshot-Crop in Pixeln ab links oben):
-swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
+swiftc -O -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
 /tmp/inspect-mask /path/to/camera.png build/mask-evaluation
 # /tmp/inspect-mask /path/to/window.png build/mask-evaluation 336 136 681 383
 
 # Optionaler echter Netzwerk-/Modelltest (lädt beide Katalogmodelle, etwa 181 MB):
-swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/VerifyModelCatalog.swift -o /tmp/verify-model-catalog
+swiftc -O -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/VerifyModelCatalog.swift -o /tmp/verify-model-catalog
 /tmp/verify-model-catalog build/catalog-verification --all
 ```
 
@@ -918,9 +1036,17 @@ Zubehörmessung umfasst das Rendern und Auslesen der Maske. Kamera, Modellvorher
 und virtueller Ausgang sind ausgenommen. Für Vergleiche denselben Mac mit ähnlicher
 Systemlast verwenden.
 
+Das Werkzeug `benchmark-accessories` misst die Verarbeitung einer Szene mit Stuhl
+und bewegtem Mikrofon. Es wertet je Auflösung 60 Bilder nach zehn Aufwärmbildern aus.
+
 Das Diagnosewerkzeug `inspect-mask` erzeugt `before.png`, `after.png` und `mask.png` lokal und
-schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository;
-der Ausgabeordner `build/` ist ignoriert. Die Tests decken unter anderem Stuhl,
+schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository.
+Der Ausgabeordner `build/` ist ignoriert.
+
+Die Profiltests prüfen unter anderem eine hohe Lehne, einen schrägen Mikrofonarm,
+wechselnde Helligkeit, verdecktes oder entferntes Zubehör und getrennte Kameraauswahlen.
+Der Controller-Test prüft auch Fotoimport, Leerraumaufnahme, die bewegte Zubehörmaske
+und das Verwerfen verspäteter Ergebnisse abgebrochener Lernläufe. Die Tests decken unter anderem Stuhl,
 Arm, farbiges Kabel, kurze Verbinder, unveränderte weiche Personenränder und
 abgelehnte dunkle Hintergrundflächen ab. Zeitliche Regressionstests prüfen positive
 Erkennung bei Farbdrift, kurze Erkennungslücken, bestätigte Entfernung, bewegte

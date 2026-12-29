@@ -1,5 +1,6 @@
 import CoreImage
 import CoreMedia
+import Foundation
 
 /// Refines masks and composes analyzed frames.
 /// CaptureEngine owns this processor and calls it only on its serial composition queue.
@@ -28,7 +29,13 @@ final class FrameProcessor {
             resetGestures()
         }
     }
-    var background: CIImage? { didSet { resetSegmentation() } }
+    /// Changing only the virtual backdrop leaves the real camera view and its recognition unchanged.
+    var background: CIImage? {
+        didSet {
+            if case .automatic = roomMode, oldValue != nil, background != nil { return }
+            resetSegmentation()
+        }
+    }
     var segmentationConfiguration = SegmentationConfiguration() {
         didSet {
             if segmentationConfiguration != oldValue {
@@ -36,7 +43,17 @@ final class FrameProcessor {
             }
         }
     }
-    var keepMask: CIImage?
+    var roomMode: RoomMode {
+        get { refiner.roomMode }
+        set { if newValue != refiner.roomMode { refiner.roomMode = newValue } }
+    }
+    var roomDetection: RoomDetection { refiner.detection }
+    var learningReport: RoomLearningReport? { refiner.learningReport }
+    var learningSuspended = false
+    func configureLearning(_ setups: [UUID: RoomLearningSetup]) { refiner.configureLearning(setups) }
+    var keepMask: CIImage? {
+        didSet { refiner.setLearningProtection(keepMask) }
+    }
     /// The HyprAvatar stage needs a mask for every frame, also without a replacement background.
     var stageEnabled = false
     /// The refined mask of the last frame, if one was needed and available.
@@ -54,6 +71,7 @@ final class FrameProcessor {
     private var reactionMaskError: String?
 
     func resetSegmentation() {
+        if roomDetection.profileID != nil { keepMask = nil }
         refiner.reset()
         personMask = nil
     }
@@ -145,7 +163,10 @@ final class FrameProcessor {
     /// Refine the frame's raw segmentation with the keep mask; nil when the frame was not segmented.
     private func mask(for frame: AnalyzedFrame) throws -> CIImage? {
         guard let segmentation = frame.segmentation else { return nil }
-        let automatic = refiner.refine(try segmentation.get(), image: frame.foreground, time: frame.time.seconds)
+        let previous = roomDetection.profileID
+        let automatic = refiner.refine(try segmentation.get(), image: frame.foreground, time: frame.time.seconds,
+                                       canLearn: background != nil && !learningSuspended)
+        if previous != roomDetection.profileID { keepMask = nil }
         return FrameComposition.preserving(keepMask, in: automatic)
     }
 }

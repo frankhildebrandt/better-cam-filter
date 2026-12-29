@@ -27,14 +27,14 @@ enum InspectMask {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let context = CIContext()
         let image = FrameComposition.aspectFill(CIImage(cgImage: bitmap), in: CameraConfiguration.bounds)
-        let segmenter = ForegroundSegmenter(context: context)
-        segmenter.configuration.appleAccessories.mode = .person
-        let baseline = try segmenter.mask(for: image)
+        let analysis = try SegmentationAnalyzer().analyze(image)
+        let baseline = analysis.primary
         let refiner = AccessoryMaskRefiner(context: context)
         var refined = baseline
         for frame in 0..<6 {
             let start = ProcessInfo.processInfo.systemUptime
-            refined = refiner.refine(mask: baseline, image: image, time: Double(frame) / 30)
+            refined = refiner.refine(mask: baseline, image: image, time: Double(frame) / 30,
+                                     sampleMask: analysis.rawPerson)
             _ = context.createCGImage(refined, from: image.extent)
             print("Accessory refinement: \(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) ms")
         }

@@ -15,10 +15,15 @@ struct RecognitionPresetTests {
         custom.appleSettings.analysisWidth = 256
 
         let selected = preset.applying(to: custom)
-        #expect(selected.appleSettings.quality == .accurate)
-        #expect(selected.appleSettings.analysisWidth == (preset == .wholeSetup ? 1920 : 768))
+        #expect(selected.appleSettings.quality == (preset == .live ? .balanced : .accurate))
+        let expectedWidth = switch preset {
+        case .live: 512
+        case .wholeSetup: 1920
+        default: 768
+        }
+        #expect(selected.appleSettings.analysisWidth == expectedWidth)
         let expectedDetail: AccessoryDetail = switch preset {
-        case .videoCall, .wholeSetup: .standard
+        case .live, .videoCall, .wholeSetup: .standard
         case .balancedMicrophone: .fine
         case .fineCables: .veryFine
         }
