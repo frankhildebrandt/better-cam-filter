@@ -6,6 +6,8 @@ struct SegmentationAnalysis {
     let primary: CIImage
     /// Vision's person mask, when a non-person provider should be supported by it.
     let supportingPerson: CIImage?
+    /// Native Vision samples for accessory detection, before edge-aware upsampling.
+    let rawPerson: CIImage?
 }
 
 /// Runs Vision or Core ML on a frame. Vision requests are stateful and must stay on one serial queue.
@@ -52,13 +54,22 @@ final class SegmentationAnalyzer {
             if custom == nil { custom = try CustomForegroundSegmenter(modelURL: url, settings: configuration.inferenceSettings) }
             guard let custom else { throw CustomSegmentationError.missingModel }
             primary = try custom.mask(for: image)
-        case .apple: primary = try personMask(for: image, using: handler)
+        case .apple:
+            let raw = try personMask(using: handler)
+            return SegmentationAnalysis(primary: EdgeAwareMaskUpsampler.upsample(raw, guide: image),
+                                        supportingPerson: nil, rawPerson: raw)
         case .appleObjects: primary = try objectMask(for: image, using: handler)
         }
         let settings = configuration.maskSettings
-        let needsPerson = settings.enabled && settings.personSupport && configuration.provider != .apple
-        return SegmentationAnalysis(primary: primary,
-                                    supportingPerson: needsPerson ? try personMask(for: image, using: handler) : nil)
+        let raw = settings.enabled && settings.personSupport ? try personMask(using: handler) : nil
+        return SegmentationAnalysis(primary: primary, supportingPerson: raw.map {
+            EdgeAwareMaskUpsampler.upsample($0, guide: image)
+        }, rawPerson: raw)
+    }
+
+    /// Supply a training sample when the active model has no person output of its own.
+    func samplePerson(_ image: CIImage) throws -> CIImage {
+        try personMask(using: analysisHandler(for: image))
     }
 
     private func analysisHandler(for image: CIImage) -> VNImageRequestHandler {
@@ -68,10 +79,10 @@ final class SegmentationAnalyzer {
         return VNImageRequestHandler(ciImage: analysis, orientation: .up)
     }
 
-    private func personMask(for image: CIImage, using handler: VNImageRequestHandler) throws -> CIImage {
+    private func personMask(using handler: VNImageRequestHandler) throws -> CIImage {
         try handler.perform([person])
         guard let result = person.results?.first else { throw VideoError.segmentation }
-        return EdgeAwareMaskUpsampler.upsample(CIImage(cvPixelBuffer: result.pixelBuffer), guide: image)
+        return CIImage(cvPixelBuffer: result.pixelBuffer)
     }
 
     private func objectMask(for image: CIImage, using handler: VNImageRequestHandler) throws -> CIImage {

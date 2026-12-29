@@ -27,8 +27,9 @@ struct ContentView: View {
                             }
                         }
                         cameraControls
+                        RoomProfileControls(camera: camera, rooms: camera.rooms)
                         Divider()
-                        BackgroundControls(camera: camera, backgrounds: backgrounds,
+                        BackgroundControls(camera: camera, backgrounds: backgrounds, library: backgrounds.library,
                                            choosingBackground: $choosingBackground, showingGenerator: $showingGenerator,
                                            showingLibrary: $showingLibrary)
                     }
@@ -90,7 +91,9 @@ struct ContentView: View {
         }
         .fileImporter(isPresented: $choosingBackground, allowedContentTypes: [.image]) { result in
             switch result {
-            case .success(let url): backgrounds.importBackground(url, camera: camera)
+            case .success(let url):
+                backgrounds.library.importImages([url], folderID: backgrounds.library.quickScope?.folderID,
+                                                activateWith: camera)
             case .failure(let error): camera.reportError(error.localizedDescription)
             }
         }
@@ -98,7 +101,8 @@ struct ContentView: View {
             BackgroundGeneratorView(model: backgrounds, camera: camera)
         }
         .sheet(isPresented: $showingLibrary) {
-            BackgroundLibraryView(model: backgrounds, camera: camera)
+            BackgroundLibraryView(model: backgrounds.library, camera: camera,
+                                  initialScope: backgrounds.library.quickScope ?? .all)
         }
         .onAppear { camera.previewAppeared(.mainWindow) }
         .onDisappear { camera.endPreview(.mainWindow) }

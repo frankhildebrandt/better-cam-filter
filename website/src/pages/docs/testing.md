@@ -15,12 +15,16 @@ xcodebuild -project BetterCam.xcodeproj -scheme BetterCam \
 # Tests für Bildverarbeitung, Profile, Mediathek, Codex-JSON-RPC und Prozesslebenszyklus:
 swift test
 
-# Echter Kamera-Controller: SwiftUI-Ausgabewahl, 60 FPS und Speicherung ohne Kamera:
+# Kamera-Controller, SwiftUI-Ausgabewahl und Mediathek ohne Kamera prüfen
 python3 Tools/verify_camera_settings.py
 
 # Virtuellen Ausgang als separater Client prüfen (aktivierte Extension und laufende Kamera erforderlich):
 swiftc -swift-version 6 -parse-as-library Shared/CameraConfiguration.swift Shared/VideoBuffers.swift App/Camera/CMIOProperties.swift Tools/VerifyVirtualCamera.swift -o /tmp/verify-virtual-camera
 /tmp/verify-virtual-camera
+
+# Zubehörverarbeitung mit synthetischen 1080p-Bildern messen
+swiftc -O -whole-module-optimization -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/BenchmarkAccessories.swift -o /tmp/benchmark-accessories
+/tmp/benchmark-accessories
 
 # Vergleich aus einem lokalen Kamerabild (optional: Screenshot-Crop in Pixeln ab links oben):
 swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
@@ -32,9 +36,17 @@ swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Ges
 /tmp/verify-model-catalog build/catalog-verification --all
 ```
 
+Der Benchmark misst nach zehn Aufwärmbildern den Median und das 95. Perzentil von
+60 Bildern pro Zubehör-Auflösung. Er umfasst das Auslesen der Bilddaten, die Suche
+nach Stuhl und bewegtem Mikrofon und die Ausgabe der fertigen Maske. Die Laufzeit
+von Vision und der virtuellen Kamera kommt im Live-Betrieb hinzu.
+
 Das Diagnosewerkzeug erzeugt `before.png`, `after.png` und `mask.png` lokal und
 schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository;
-der Ausgabeordner `build/` ist ignoriert. Die Tests decken unter anderem Stuhl,
+der Ausgabeordner `build/` ist ignoriert. Die Profiltests prüfen unter anderem eine hohe Lehne, einen schrägen Mikrofonarm,
+wechselnde Helligkeit, verdecktes oder entferntes Zubehör und getrennte Kameraauswahlen.
+Der Controller-Test prüft auch Fotoimport, Leerraumaufnahme, die bewegte Zubehörmaske
+und das Verwerfen verspäteter Ergebnisse abgebrochener Lernläufe. Die Tests decken unter anderem Stuhl,
 Arm, farbiges Kabel, kurze Verbinder, unveränderte weiche Personenränder und
 abgelehnte dunkle Hintergrundflächen ab. Zeitliche Regressionstests prüfen positive
 Erkennung bei Farbdrift, kurze Erkennungslücken, bestätigte Entfernung, bewegte

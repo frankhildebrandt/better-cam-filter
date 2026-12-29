@@ -7,9 +7,10 @@ import UniformTypeIdentifiers
 final class BackgroundModel: ObservableObject {
     @Published private(set) var profiles: [BackgroundProfile] = []
     @Published var selectedProfileID: UUID? {
-        didSet { UserDefaults.standard.set(selectedProfileID?.uuidString, forKey: "backgroundProfileID") }
+        didSet { UserDefaults.standard.set(selectedProfileID?.uuidString ?? "", forKey: "backgroundProfileID") }
     }
     @Published var context = ""
+    @Published var design = BackgroundDesign()
     @Published var automaticallyStartServer = UserDefaults.standard.object(forKey: "codexAutomaticallyStartServer") as? Bool ?? true {
         didSet { UserDefaults.standard.set(automaticallyStartServer, forKey: "codexAutomaticallyStartServer") }
     }
@@ -20,10 +21,8 @@ final class BackgroundModel: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var error: String?
     @Published private(set) var generatedImage: NSImage?
-    @Published private(set) var library: [GeneratedBackground] = []
-    @Published private(set) var libraryError: String?
+    let library = BackgroundLibraryModel()
     private let store = BackgroundProfileStore.applicationStore
-    private let libraryStore = BackgroundLibraryStore(directory: BackgroundProfileStore.applicationStore.directory)
     private let client = CodexBackgroundClient()
     private var generation: Task<Void, Never>?
 
@@ -32,39 +31,9 @@ final class BackgroundModel: ObservableObject {
     init() {
         do {
             profiles = try store.load()
-            let saved = UserDefaults.standard.string(forKey: "backgroundProfileID").flatMap(UUID.init(uuidString:))
-            selectedProfileID = profiles.first(where: { $0.id == saved })?.id ?? profiles.first?.id
+            let saved = UserDefaults.standard.string(forKey: "backgroundProfileID")
+            selectedProfileID = saved == nil ? profiles.first?.id : profiles.first { $0.id.uuidString == saved }?.id
         } catch { self.error = "Profile konnten nicht geladen werden: \(error.localizedDescription)" }
-        do { library = try libraryStore.load() }
-        catch { libraryError = "Mediathek konnte nicht geladen werden: \(error.localizedDescription)" }
-    }
-
-    func imageURL(_ entry: GeneratedBackground) -> URL { libraryStore.imageURL(entry) }
-
-    func importBackground(_ url: URL, camera: CameraModel) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            guard let image = NSImage(contentsOf: url),
-                  let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-                  let png = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) else {
-                throw BackgroundError.message("Das Hintergrundbild konnte nicht geöffnet werden.")
-            }
-            library = try libraryStore.save(png, name: url.deletingPathExtension().lastPathComponent)
-            camera.applyBackground(cgImage, name: url.deletingPathExtension().lastPathComponent,
-                                   libraryID: library.first?.id)
-            libraryError = nil
-        } catch { libraryError = error.localizedDescription }
-    }
-
-    func select(_ entry: GeneratedBackground, camera: CameraModel) {
-        guard let image = NSImage(contentsOf: imageURL(entry)),
-              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            libraryError = "„\(entry.name)“ konnte nicht geöffnet werden."
-            return
-        }
-        camera.applyBackground(cgImage, name: entry.name, libraryID: entry.id)
-        libraryError = nil
     }
 
     func save(_ profile: BackgroundProfile, imports: [BackgroundAssetImport]) throws {
@@ -82,9 +51,11 @@ final class BackgroundModel: ObservableObject {
         } catch { self.error = error.localizedDescription }
     }
 
-    func generate(camera: CameraModel) {
-        guard let profile = selectedProfile, !isGenerating else { return }
-        let context = context
+    func generate(camera: CameraModel, context: String, name: String, activate: Bool) {
+        guard !isGenerating else { return }
+        let profile = selectedProfile ?? BackgroundProfile()
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = design.scene?.rawValue ?? (profile.isValid ? profile.name : "Freier Entwurf")
         let address = serverAddress
         let automaticallyStartServer = automaticallyStartServer
         error = nil
@@ -95,19 +66,12 @@ final class BackgroundModel: ObservableObject {
                 let data = try await client.generate(profile: profile, context: context, store: store,
                                                      address: address, automaticallyStartServer: automaticallyStartServer) { self.status = $0 }
                 try Task.checkCancellation()
-                guard let image = NSImage(data: data),
-                      let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-                    throw BackgroundError.message("Das erzeugte Bild konnte nicht geöffnet werden.")
-                }
-                let bitmap = NSBitmapImageRep(cgImage: cgImage)
-                guard let png = bitmap.representation(using: .png, properties: [:]) else {
-                    throw BackgroundError.message("Der Hintergrund konnte nicht gespeichert werden.")
-                }
-                library = try libraryStore.save(png, name: "\(profile.name) · generiert")
-                libraryError = nil
-                generatedImage = image
-                camera.applyBackground(cgImage, name: "\(profile.name) · generiert", libraryID: library.first?.id)
-                status = "In der Mediathek gespeichert und aktiviert."
+                let image = try await BackgroundImage.decode(data)
+                try Task.checkCancellation()
+                try library.add(image, name: title.isEmpty ? fallback : title, generated: true,
+                                activateWith: activate ? camera : nil)
+                generatedImage = NSImage(cgImage: image.image, size: .zero)
+                status = activate ? "In der Mediathek gespeichert und aktiviert." : "In der Mediathek gespeichert."
             } catch {
                 if Task.isCancelled { status = "Generierung abgebrochen." }
                 else { self.error = "Hintergrund konnte nicht erzeugt werden: \(error.localizedDescription)"; status = "" }

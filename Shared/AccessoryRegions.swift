@@ -23,38 +23,6 @@ enum AccessoryRegions {
     private static let midtone = AccessoryMaterial.midtone
     private static let highlight = AccessoryMaterial.highlight
 
-    private struct Candidate {
-        let pixels: [Int]
-        let material: UInt8
-        let slender: Bool
-        let touchesTop: Bool
-
-        init?(_ pixels: [Int], material: UInt8, width: Int, count: Int) {
-            guard pixels.count >= 4 else { return nil }
-            if material == highlight && pixels.count > max(4, count / 500) { return nil }
-            var left = width, right = 0, top = Int.max, bottom = 0
-            for pixel in pixels {
-                let x = pixel % width, y = pixel / width
-                left = min(left, x)
-                right = max(right, x)
-                top = min(top, y)
-                bottom = max(bottom, y)
-            }
-            let length = max(right - left + 1, bottom - top + 1)
-            slender = Double(pixels.count) / Double(length) <= max(2, Double(width) * 0.014)
-            if material == dark {
-                guard pixels.count >= max(4, count / 500) || (length >= max(8, width / 25) && slender) else { return nil }
-            } else if material == highlight {
-                guard length <= max(3, width / 20) else { return nil }
-            } else {
-                guard slender && (material != midtone || length <= width / 6) else { return nil }
-            }
-            self.pixels = pixels
-            self.material = material
-            touchesTop = top < 2
-        }
-    }
-
     static func refine(rgba: [UInt8], alpha: [UInt8], width: Int, height: Int) -> [UInt8] {
         propose(rgba: rgba, alpha: alpha, width: width, height: height).alpha
     }
@@ -83,6 +51,29 @@ enum AccessoryRegions {
         }
     }
 
+    /// A dark shirt can join a chair and a microphone into one oversized component.
+    /// Only in that case, separate the visible parts along the person silhouette.
+    private static func candidates(in categories: [UInt8], person: [UInt8], rgba: [UInt8],
+                                   width: Int, height: Int) -> [AccessoryCandidate] {
+        let limit = person.count / 5
+        var split: [UInt8] = []
+        var candidates = PixelComponents.compactMap(categories, width: width, height: height) { region -> AccessoryCandidate? in
+            guard let candidate = AccessoryCandidate(region, width: width, person: person, rgba: rgba) else { return nil }
+            guard region.label == dark, region.count > limit,
+                  candidate.pixels.count(where: { person[$0] < 128 }) > limit else { return candidate }
+            guard candidate.pixels.contains(where: { person[$0] > 200 }) else { return nil }
+            if split.isEmpty { split = [UInt8](repeating: 0, count: person.count) }
+            for pixel in candidate.pixels where person[pixel] < 128 { split[pixel] = dark }
+            return nil
+        }
+        if !split.isEmpty {
+            candidates += PixelComponents.compactMap(split, width: width, height: height) {
+                AccessoryCandidate($0, width: width, person: person, rgba: rgba)
+            }
+        }
+        return candidates
+    }
+
     /// Track approved components independently of which pixels Vision already calls foreground.
     static func propose(rgba: [UInt8], alpha: [UInt8], width: Int, height: Int,
                         collectMetal: Bool = false) -> AccessoryProposal {
@@ -96,9 +87,9 @@ enum AccessoryRegions {
         let top = first / width, bottom = last / width
         let personArea = alpha[first...last].count(where: { $0 > 200 })
         let categories = (0..<count).map { AccessoryMaterial.category(rgba, at: $0 * 4) }
-        let candidates = PixelComponents.regions(categories, width: width, height: height).compactMap {
-            Candidate($0, material: categories[$0[0]], width: width, count: count)
-        }
+        let candidates = candidates(in: categories, person: alpha, rgba: rgba, width: width, height: height)
+        guard !candidates.isEmpty else { return empty }
+        let shoulderStart = top + (bottom - top) / 3
         let torsoStart = top + (bottom - top) * 55 / 100
         var result = alpha
         var evidence = empty.evidence
@@ -111,28 +102,26 @@ enum AccessoryRegions {
         // Each pass can cross one material boundary, e.g. boom, plug, cable.
         let maxPasses = 4
         for pass in 0..<maxPasses {
-            let proximity = distances(from: anchors, width: width, height: height, reach: reach)
+            func eligible(_ index: Int) -> Bool {
+                let candidate = candidates[index]
+                return candidate.material != highlight && (pass < 2 || candidate.slender) && !accepted.contains(index)
+            }
+            guard candidates.indices.contains(where: eligible) else { break }
+            let proximity = AccessoryProximity(anchors, width: width, height: height, reach: reach)
             let previousCount = accepted.count
-            for (identifier, candidate) in candidates.enumerated() where !accepted.contains(identifier) {
-                guard candidate.material != highlight, pass < 2 || candidate.slender else { continue }
+            for identifier in candidates.indices where eligible(identifier) {
+                let candidate = candidates[identifier]
                 let region = candidate.pixels
-                let added = region.filter { alpha[$0] < 128 && result[$0] < 128 }
-                guard added.count <= min(count / 5, remaining),
-                      !added.contains(where: { $0 / width < 2 }) else { continue }
-                guard let contact = region.min(by: { proximity.distance[$0] < proximity.distance[$1] }),
-                      Int(proximity.distance[contact]) <= reach else { continue }
-                // Gray highlights can complete an attached barrel. A nearby patch
-                // of wall must not become an independent accessory.
+                guard let (contact, anchor, added) = proximity.contact(for: candidate, result: result, person: alpha,
+                    shoulder: pass == 0 ? shoulderStart..<torsoStart : nil, limit: min(count / 5, remaining))
+                else { continue }
                 if candidate.material == midtone {
                     guard pass > 0, proximity.distance[contact] <= 1,
                           touchesHardware(region, categories: categories, evidence: evidence, width: width, height: height)
                     else { continue }
                 }
-                let requiredSupport = max(2, width / 100)
-                let support = region.lazy.filter { Int(proximity.distance[$0]) <= reach }.prefix(requiredSupport).count
-                guard support >= requiredSupport else { continue }
                 accepted.insert(identifier)
-                remaining -= added.count
+                remaining -= added
                 // A small, torso-anchored component can be the capsule all the way up
                 // to the mouth, including when Vision puts it inside the person mask.
                 // Keep the upper part of a body-sized component out of the history.
@@ -148,8 +137,7 @@ enum AccessoryRegions {
                 if collectMetal && candidate.material == midtone {
                     metalPixels.append(contentsOf: region.filter { evidence[$0] > 200 })
                 }
-                if proximity.distance[contact] > 0 {
-                    let anchor = Int(proximity.anchor[contact])
+                if anchor != contact {
                     let radius = max(1, Int(Double(width) * (candidate.material == dark ? 0.009 : 0.003)))
                     bridge(from: contact, to: anchor, radius: radius, alpha: &result,
                            evidence: &evidence, original: alpha, remaining: &remaining, width: width, height: height)
@@ -203,57 +191,6 @@ enum AccessoryRegions {
             }
         }
         return border > 0 && supported * 4 >= border * 3 && metal * 2 >= border
-    }
-
-    private static func distances(from alpha: [UInt8], width: Int, height: Int, reach: Int)
-        -> (distance: [UInt8], anchor: [Int32]) {
-        var distance = [UInt8](repeating: 255, count: alpha.count)
-        var anchor = [Int32](repeating: -1, count: alpha.count)
-        // Only pixels within reach of an anchor can contribute. Start a wave at
-        // the silhouette boundary; the room and interior need no neighbor search.
-        var frontier = [Int]()
-        for pixel in alpha.indices where alpha[pixel] > 200 {
-            distance[pixel] = 0
-            anchor[pixel] = Int32(pixel)
-            let x = pixel % width
-            if (x > 0 && alpha[pixel - 1] <= 200)
-                || (x + 1 < width && alpha[pixel + 1] <= 200)
-                || (pixel >= width && alpha[pixel - width] <= 200)
-                || (pixel + width < alpha.count && alpha[pixel + width] <= 200) {
-                frontier.append(pixel)
-            }
-        }
-        var cursor = 0
-        for step in 1...reach {
-            let end = frontier.count
-            guard cursor < end else { break }
-            let nextDistance = UInt8(step)
-            while cursor < end {
-                let pixel = frontier[cursor]
-                cursor += 1
-                let x = pixel % width, y = pixel / width
-                for ny in max(0, y - 1)...min(height - 1, y + 1) {
-                    for nx in max(0, x - 1)...min(width - 1, x + 1) {
-                        let next = ny * width + nx
-                        if distance[next] > nextDistance {
-                            distance[next] = nextDistance
-                            anchor[next] = anchor[pixel]
-                            if step < reach { frontier.append(next) }
-                        } else if distance[next] == nextDistance && anchor[next] != anchor[pixel],
-                                  squaredDistance(next, Int(anchor[pixel]), width: width)
-                                    < squaredDistance(next, Int(anchor[next]), width: width) {
-                            anchor[next] = anchor[pixel]
-                        }
-                    }
-                }
-            }
-        }
-        return (distance, anchor)
-    }
-
-    private static func squaredDistance(_ a: Int, _ b: Int, width: Int) -> Int {
-        let dx = a % width - b % width, dy = a / width - b / width
-        return dx * dx + dy * dy
     }
 
     private static func bridge(from start: Int, to end: Int, radius: Int, alpha: inout [UInt8],

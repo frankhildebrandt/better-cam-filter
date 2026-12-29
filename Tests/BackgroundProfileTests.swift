@@ -3,6 +3,48 @@ import Testing
 @testable import BackgroundKit
 
 struct BackgroundProfileTests {
+    @Test func freeDesignIncludesTheChosenSceneAndLeavesTheCameraPositionClear() {
+        let design = BackgroundDesign(scene: .alps, style: .watercolor, light: .evening, position: .right)
+        let context = design.context(notes: "  Ein See im Tal.\n")
+        let prompt = BackgroundProfile().prompt(context: context)
+
+        #expect(prompt.contains("16:9"))
+        #expect(prompt.contains("Alpen"))
+        #expect(prompt.contains("Aquarell"))
+        #expect(prompt.contains("Abendlicht"))
+        #expect(prompt.contains("rechten Bilddrittel"))
+        #expect(prompt.contains("Ein See im Tal."))
+        #expect(!prompt.contains("Bildmitte"))
+        #expect(!prompt.contains("Profil"))
+        #expect(!prompt.contains("Referenzbild"))
+    }
+
+    @Test func profileAndReferencesArePreservedWithoutUnrequestedStyleOrLocalName() {
+        let asset = BackgroundAsset(id: UUID(), name: "Logo", filename: "logo.png")
+        let profile = BackgroundProfile(name: "Marke", prePrompt: "Logo links oben", assets: [asset])
+        let design = BackgroundDesign(name: "Internes Projekt")
+        let prompt = profile.prompt(context: design.context(notes: "  \n"))
+
+        #expect(prompt.contains("Marke"))
+        #expect(prompt.contains("Logo links oben"))
+        #expect(prompt.contains("Referenzbild"))
+        #expect(prompt.contains("Bildmitte"))
+        #expect(!prompt.contains("Automatisch"))
+        #expect(!prompt.contains("Internes Projekt"))
+    }
+
+    @Test func freeDesignNeedsAnIdeaOrNotesAndTogglingAnIdeaKeepsTheNotes() {
+        var design = BackgroundDesign()
+        #expect(!design.canGenerate(notes: " \n", profile: nil))
+        #expect(design.canGenerate(notes: "Blick auf Zürich", profile: nil))
+        #expect(design.canGenerate(notes: "", profile: BackgroundProfile(name: "Studio")))
+        design.scene = .atelier
+        #expect(design.canGenerate(notes: "", profile: nil))
+        #expect(design.context(notes: "Blick auf Zürich").contains("Blick auf Zürich"))
+        design.scene = nil
+        #expect(!design.context(notes: "Blick auf Zürich").contains("Atelier"))
+    }
+
     @Test func profilesAndAssetCopiesSurviveReloadAndEditing() throws {
         let store = temporaryStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }

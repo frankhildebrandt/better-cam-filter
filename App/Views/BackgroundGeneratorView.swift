@@ -2,25 +2,73 @@ import SwiftUI
 
 struct BackgroundGeneratorView: View {
     @ObservedObject var model: BackgroundModel
-    @ObservedObject var camera: CameraModel
+    let camera: CameraModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openSettings) private var openSettings
     @AppStorage("settingsCategory") private var settingsCategory = SettingsCategory.camera.rawValue
+    @AppStorage("activateGeneratedBackground") private var activate = true
     @State private var showingLibrary = false
+    @State private var showingPrompt = false
+
+    private var context: String { model.design.context(notes: model.context) }
+    private var canGenerate: Bool { model.design.canGenerate(notes: model.context, profile: model.selectedProfile) }
 
     var body: some View {
-        ScrollView {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(spacing: 0) {
             HStack {
                 Label("Hintergrund erzeugen", systemImage: "sparkles").font(.title2.bold())
                 Spacer()
+                Button("Mediathek öffnen …", systemImage: "photo.on.rectangle.angled") { showingLibrary = true }
                 Button("Fertig") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text("Wähle ein Profil und ergänze den Kontext für deinen nächsten Hintergrund.")
-                .foregroundStyle(.secondary)
+            .padding(20)
+            Divider()
+            ScrollView {
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        profilePicker
+                        scenePicker
+                        TextField("Beschreibe dein Motiv oder ergänze eine Idee …", text: $model.context, axis: .vertical)
+                            .lineLimit(4...7).textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Bildbeschreibung")
+                        HStack(spacing: 16) {
+                            Picker("Stil", selection: $model.design.style) {
+                                ForEach(BackgroundDesign.Style.allCases, id: \.self) { Text($0.rawValue) }
+                            }
+                            Picker("Licht", selection: $model.design.light) {
+                                ForEach(BackgroundDesign.Light.allCases, id: \.self) { Text($0.rawValue) }
+                            }
+                        }
+                    }
+                    Divider()
+                    VStack(alignment: .leading, spacing: 16) {
+                        BackgroundCompositionView(position: $model.design.position, result: model.generatedImage)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Name in der Mediathek").font(.headline)
+                            TextField("Optional", text: $model.design.name).textFieldStyle(.roundedBorder)
+                                .accessibilityLabel("Name in der Mediathek")
+                        }
+                        Toggle("Nach dem Erzeugen aktivieren", isOn: $activate)
+                    }
+                    .frame(width: 260)
+                }
+                .padding(24)
+                .disabled(model.isGenerating)
+            }
+            Divider()
+            footer
+        }
+        .frame(width: 760, height: 580)
+        .sheet(isPresented: $showingLibrary) {
+            BackgroundLibraryView(model: model.library, camera: camera)
+        }
+    }
+
+    private var profilePicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Picker("Profil", selection: $model.selectedProfileID) {
-                    Text("Profil auswählen").tag(UUID?.none)
+                    Text("Ohne Profil").tag(UUID?.none)
                     ForEach(model.profiles) { Text($0.name).tag(Optional($0.id)) }
                 }
                 Button("Profile verwalten …", systemImage: "gearshape") {
@@ -28,120 +76,96 @@ struct BackgroundGeneratorView: View {
                     openSettings()
                 }
             }
-            .disabled(model.isGenerating)
             if let profile = model.selectedProfile {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !profile.prePrompt.isEmpty {
-                        Text(profile.prePrompt).lineLimit(3).textSelection(.enabled)
-                    }
-                    Label("\(profile.assets.count) feste Referenzbilder werden bei jeder Generierung verwendet.", systemImage: "photo.on.rectangle")
-                        .font(.caption).foregroundStyle(.secondary)
+                if !profile.prePrompt.isEmpty {
+                    Text(profile.prePrompt).lineLimit(2).textSelection(.enabled)
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-            } else {
-                Text("Lege unter „Profile verwalten“ ein Profil mit deinen Vorgaben und optionalen Referenzbildern an.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Zusätzlicher Kontext").font(.headline)
-                TextField("Zum Beispiel: Abendlicht, Blick auf Berlin, dezente Pflanzen …", text: $model.context, axis: .vertical)
-                    .lineLimit(4...7).textFieldStyle(.roundedBorder)
-                    .disabled(model.isGenerating)
-                Text("Optional. Pre-Prompt und Assets aus dem Profil sind immer dabei.")
+                Label("Referenzbilder im Profil: \(profile.assets.count)", systemImage: "photo.on.rectangle")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text("Zur Generierung werden Pre-Prompt, Kontext und alle Profilbilder über Codex an OpenAI übertragen.")
-                .font(.caption).foregroundStyle(.secondary)
-            if let image = model.generatedImage {
-                Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 150)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private var scenePicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Szenenideen").font(.headline)
+            HStack {
+                ForEach(BackgroundDesign.Scene.allCases, id: \.self) { scene in
+                    Toggle(isOn: Binding(
+                        get: { model.design.scene == scene },
+                        set: { model.design.scene = $0 ? scene : nil }
+                    )) {
+                        VStack(spacing: 6) {
+                            Image(systemName: scene.symbol).font(.title2).frame(height: 22)
+                            Text(scene.rawValue).font(.callout)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                    }
+                    .toggleStyle(.button).help(scene.description)
+                }
             }
-            Button("Mediathek öffnen …", systemImage: "photo.on.rectangle.angled") { showingLibrary = true }
-            if let error = model.error {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(.orange).textSelection(.enabled)
+            if let scene = model.design.scene {
+                Text(scene.description).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var footer: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text("Beim Erzeugen gehen Bildbeschreibung und Profilbilder über Codex an OpenAI. Dein Kamerabild bleibt lokal.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Anfrage prüfen …") { showingPrompt = true }
+                    .popover(isPresented: $showingPrompt) { prompt }
             }
             HStack {
                 if model.isGenerating { ProgressView().controlSize(.small) }
-                Text(model.status).font(.callout).foregroundStyle(.secondary)
+                if let error = model.error {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).textSelection(.enabled)
+                } else {
+                    Text(canGenerate || model.isGenerating ? model.status : "Wähle eine Idee oder beschreibe dein Motiv.")
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 if model.isGenerating {
                     Button("Abbrechen") { Task { await model.cancel() } }
                 } else {
-                    Button("Hintergrund erzeugen", systemImage: "sparkles") { model.generate(camera: camera) }
-                        .buttonStyle(.borderedProminent).disabled(model.selectedProfile == nil)
+                    Button("Hintergrund erzeugen", systemImage: "sparkles") {
+                        model.generate(camera: camera, context: context, name: model.design.name, activate: activate)
+                    }
+                    .buttonStyle(.borderedProminent).disabled(!canGenerate)
                 }
             }
         }
-        .padding(24)
+        .padding(20)
+    }
+
+    private var prompt: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Bildbeschreibung").font(.headline)
+                Text((model.selectedProfile ?? BackgroundProfile()).prompt(context: context))
+                if let profile = model.selectedProfile, !profile.assets.isEmpty {
+                    Text("Referenzbilder").font(.headline)
+                    ForEach(profile.assets) { asset in Label(asset.name, systemImage: "photo") }
+                }
+            }
+            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(18)
         }
-        .frame(width: 640).frame(minHeight: 520, idealHeight: 680, maxHeight: 720)
-        .sheet(isPresented: $showingLibrary) {
-            BackgroundLibraryView(model: model, camera: camera)
-        }
+        .frame(width: 420, height: 320)
     }
 }
 
-struct BackgroundProfileEditor: View {
-    @State var profile: BackgroundProfile
-    var save: (BackgroundProfile, [BackgroundAssetImport]) throws -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var imports: [BackgroundAssetImport] = []
-    @State private var choosingAssets = false
-    @State private var error: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Hintergrundprofil").font(.title2.bold())
-            TextField("Profilname", text: $profile.name).textFieldStyle(.roundedBorder)
-            Text("Pre-Prompt").font(.headline)
-            Text("Diese Vorgaben gelten für jeden Hintergrund aus diesem Profil.")
-                .font(.caption).foregroundStyle(.secondary)
-            TextEditor(text: $profile.prePrompt).font(.body).padding(6)
-                .frame(height: 140).background(.background, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
-            HStack {
-                Text("Feste Referenzbilder").font(.headline)
-                Spacer()
-                Button("Bilder hinzufügen …", systemImage: "plus") { choosingAssets = true }
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(profile.assets) { asset in
-                        assetRow(asset.name) { profile.assets.removeAll { $0.id == asset.id } }
-                    }
-                    ForEach(imports.indices, id: \.self) { index in
-                        assetRow(imports[index].name) { imports.remove(at: index) }
-                    }
-                    if profile.assets.isEmpty && imports.isEmpty {
-                        Text("Optional: Logos, Stilvorlagen oder andere Referenzbilder.").foregroundStyle(.secondary)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(height: 110)
-            if let error { Text(error).font(.callout).foregroundStyle(.orange) }
-            HStack {
-                Spacer()
-                Button("Abbrechen") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Profil speichern") {
-                    do { try save(profile, imports); dismiss() }
-                    catch { self.error = error.localizedDescription }
-                }
-                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(!profile.isValid)
-            }
-        }
-        .padding(24).frame(width: 560)
-        .fileImporter(isPresented: $choosingAssets, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
-            do { imports.append(contentsOf: try BackgroundModel.importAssets(result.get())); error = nil }
-            catch { self.error = error.localizedDescription }
-        }
-    }
-
-    private func assetRow(_ name: String, remove: @escaping () -> Void) -> some View {
-        HStack {
-            Label(name, systemImage: "photo").lineLimit(1)
-            Spacer()
-            Button(action: remove) { Image(systemName: "minus.circle") }.buttonStyle(.plain).help("Bild entfernen")
+private extension BackgroundDesign.Scene {
+    var symbol: String {
+        switch self {
+        case .atelier: "paintpalette"
+        case .alps: "mountain.2"
+        case .library: "books.vertical"
+        case .orbit: "moon.stars"
         }
     }
 }

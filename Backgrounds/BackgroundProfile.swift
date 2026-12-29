@@ -15,20 +15,19 @@ struct BackgroundProfile: Codable, Identifiable, Equatable, Sendable {
     var isValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     func prompt(context: String) -> String {
-        """
-        Erzeuge genau ein Hintergrundbild für eine virtuelle Webcam im Querformat 16:9.
-        Verwende das Bildgenerierungswerkzeug. Keine Personen im Bild; halte die Bildmitte ruhig,
-        da dort später eine Person eingeblendet wird. Erzeuge ein fertiges Bild, keine Anleitung.
-
-        Feste Vorgaben aus dem Profil „\(name)“:
-        \(prePrompt)
-
-        Alle \(assets.count) angehängten Referenzbilder gehören dauerhaft zu diesem Profil.
-        Verwende jedes davon als visuelle Vorgabe, auch wenn der Zusatzkontext es nicht erwähnt.
-
-        Zusätzlicher Kontext für dieses Bild:
-        \(context.trimmingCharacters(in: .whitespacesAndNewlines))
-        """
+        var sections = ["""
+            Erzeuge mit dem Bildgenerierungswerkzeug genau ein fertiges Hintergrundbild für eine Webcam im Querformat 16:9.
+            Wähle eine Perspektive auf Augenhöhe mit natürlicher Tiefenwirkung. Keine Personen, keine Kamera und keine Geräte im Vordergrund.
+            """]
+        if isValid {
+            sections.append("Feste Vorgaben aus dem Profil „\(name)“:\n\(prePrompt)".trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        if !assets.isEmpty {
+            sections.append("Verwende jedes angehängte Referenzbild als visuelle Vorgabe, auch wenn der Zusatzkontext es nicht erwähnt.")
+        }
+        let details = context.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !details.isEmpty { sections.append(details) }
+        return sections.joined(separator: "\n\n")
     }
 }
 

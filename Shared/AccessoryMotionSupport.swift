@@ -5,40 +5,48 @@ enum AccessoryMotionSupport {
         var vacated = [Int]()
     }
 
+    /// Start from matching anchors bordering an unmatched pixel. Preserve component order
+    /// so equidistant anchors with different reference colors keep their original priority.
     static func transfer(evidence: [UInt8], confirmed: [Bool], colors: [UInt8], rgba: [UInt8],
                          width: Int, height: Int) -> Transfer {
         var result = Transfer(inherited: [Bool](repeating: false, count: evidence.count))
         // Only new pixels need to inherit. A stationary component has none.
         guard confirmed.contains(true),
               evidence.indices.contains(where: { evidence[$0] > 200 && !confirmed[$0] }) else { return result }
-        let labels = evidence.map { UInt8($0 > 200 ? 1 : 0) }
-        var distance = [Int](repeating: -1, count: evidence.count)
-        var source = [Int](repeating: -1, count: evidence.count)
+        let unvisited: Int32 = -1, interior: Int32 = -2
+        var source = [Int32](repeating: unvisited, count: evidence.count)
         let reach = max(2, width / 50)
-        for region in PixelComponents.regions(labels, width: width, height: height) {
-            var anchors = region.filter { pixel in
-                confirmed[pixel] && matches(colors, pixel, rgba, pixel, tolerance: 40)
+        for region in PixelComponents.regions(evidence, width: width, height: height) {
+            guard region.contains(where: { !confirmed[$0] }) else { continue }
+            var anchorCount = 0
+            for pixel in region where confirmed[pixel] && matches(colors, pixel, rgba, pixel, tolerance: 40) {
+                source[pixel] = interior
+                anchorCount += 1
             }
-            guard anchors.count >= 2, anchors.count * 5 >= region.count * 2 else { continue }
-            for pixel in anchors { distance[pixel] = 0; source[pixel] = pixel }
-            var cursor = 0
-            while cursor < anchors.count {
-                let pixel = anchors[cursor]
-                cursor += 1
-                result.inherited[pixel] = true
-                guard distance[pixel] < reach else { continue }
-                let x = pixel % width, y = pixel / width
-                for ny in max(0, y - 1)...min(height - 1, y + 1) {
-                    for nx in max(0, x - 1)...min(width - 1, x + 1) {
-                        let neighbor = ny * width + nx
-                        guard labels[neighbor] != 0, distance[neighbor] < 0 else { continue }
-                        if matches(colors, source[pixel], rgba, neighbor, tolerance: 40) {
-                            distance[neighbor] = distance[pixel] + 1
-                            source[neighbor] = source[pixel]
-                            anchors.append(neighbor)
-                        }
+            guard anchorCount >= 2, anchorCount * 5 >= region.count * 2 else { continue }
+
+            for pixel in region where source[pixel] == unvisited {
+                visitNeighborhood(of: pixel, width: width, height: height) { neighbor in
+                    if source[neighbor] == interior { source[neighbor] = Int32(neighbor) }
+                }
+            }
+            var frontier = region.filter { source[$0] >= 0 }
+            var start = 0
+            for _ in 0..<reach {
+                let end = frontier.count
+                guard start < end else { break }
+                for index in start..<end {
+                    let pixel = frontier[index]
+                    let anchor = source[pixel]
+                    visitNeighborhood(of: pixel, width: width, height: height) { neighbor in
+                        guard source[neighbor] == unvisited, evidence[neighbor] > 200,
+                              matches(colors, Int(anchor), rgba, neighbor, tolerance: 40) else { return }
+                        result.inherited[neighbor] = true
+                        source[neighbor] = anchor
+                        frontier.append(neighbor)
                     }
                 }
+                start = end
             }
         }
         transferShiftedCables(evidence: evidence, confirmed: confirmed, colors: colors, rgba: rgba,
@@ -46,23 +54,40 @@ enum AccessoryMotionSupport {
         return result
     }
 
-    // A narrow cable can move by its entire thickness between frames. Look for
-    // the same strip at a single offset only when its old location changed.
+    private static func visitNeighborhood(of pixel: Int, width: Int, height: Int, _ visit: (Int) -> Void) {
+        let x = pixel % width, y = pixel / width
+        for ny in max(0, y - 1)...min(height - 1, y + 1) {
+            for nx in max(0, x - 1)...min(width - 1, x + 1) {
+                visit(ny * width + nx)
+            }
+        }
+    }
+
+    /// A narrow cable can move by its entire thickness between frames. Look for
+    /// the same strip at a single offset only when its old location changed.
     private static func transferShiftedCables(evidence: [UInt8], confirmed: [Bool], colors: [UInt8], rgba: [UInt8],
                                               width: Int, height: Int, result: inout Transfer) {
-        let lost = evidence.indices.map { pixel in
-            UInt8(confirmed[pixel] && evidence[pixel] <= 200 && !matches(colors, pixel, rgba, pixel, tolerance: 60) ? 1 : 0)
+        var lost = [UInt8](repeating: 0, count: evidence.count)
+        var missing = 0
+        for pixel in evidence.indices where confirmed[pixel] && evidence[pixel] <= 200
+            && !matches(colors, pixel, rgba, pixel, tolerance: 60) {
+            lost[pixel] = 1
+            missing += 1
         }
+        let minimumSpan = max(6, width / 50)
+        guard missing >= minimumSpan else { return }
         let radius = max(2, width / 85)
-        for strip in PixelComponents.regions(lost, width: width, height: height) where strip.count >= 6 {
-            let xs = strip.map { $0 % width }, ys = strip.map { $0 / width }
-            let left = xs.min()!, right = xs.max()!, top = ys.min()!, bottom = ys.max()!
-            let span = max(right - left, bottom - top) + 1
-            guard span >= max(6, width / 50), strip.count <= span * max(2, width / 100) else { continue }
+        let strips = PixelComponents.compactMap(lost, width: width, height: height) { region -> PixelComponents.Region? in
+            guard region.length >= minimumSpan,
+                  region.count <= region.length * max(2, width / 100) else { return nil }
+            return region
+        }
+        for region in strips {
+            let strip = region.pixels
             let samples = stride(from: 0, to: strip.count, by: max(1, (strip.count + 23) / 24)).map { strip[$0] }
             var bestScore = 0, bestDistance = Int.max, bestOffset = 0
-            for dy in max(-top, -radius)...min(height - 1 - bottom, radius) {
-                for dx in max(-left, -radius)...min(width - 1 - right, radius) {
+            for dy in max(-region.top, -radius)...min(height - 1 - region.bottom, radius) {
+                for dx in max(-region.left, -radius)...min(width - 1 - region.right, radius) {
                     let offset = dy * width + dx
                     let score = samples.count { source in
                         let target = source + offset

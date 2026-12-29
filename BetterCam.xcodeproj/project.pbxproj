@@ -9,23 +9,32 @@
 /* Begin PBXBuildFile section */
 		047811C43E9DC08B50F9C6DB /* CodexXPCConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD7A3CBC5F87BFF391D1B64A /* CodexXPCConnection.swift */; };
 		0DCFE52DF62A93845BEDD5C3 /* AccessoryTemporalFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30764A366BE67B1ACA09A7D3 /* AccessoryTemporalFilter.swift */; };
+		0FE0B1427FA4244CFE89BFDC /* RoomLearningPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D3F107B1923160F9AB85F27 /* RoomLearningPreview.swift */; };
 		1305B25E6CB9725EB0644DEF /* BackgroundLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64D8AFCA54FBD2668AFF2D10 /* BackgroundLibraryView.swift */; };
 		1424C45D759E7405A0B2A5BA /* CodexAppServerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7812516CBE599A8DF0342DAB /* CodexAppServerService.swift */; };
+		17D773192CB7634EB962C3BE /* RoomAdaptationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ABEAFD334237E175C6ED48F /* RoomAdaptationStore.swift */; };
 		18B469165AAA90749154BAB2 /* FrameProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8568133F76938204D3BD452B /* FrameProcessor.swift */; };
+		1D2C814CF05DB8CCB87358CB /* BackgroundLibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4844712BD367B46BF8A6FD95 /* BackgroundLibraryModel.swift */; };
 		1E3B875B4A609E3731122E7F /* ModelCatalogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 124ACFFAE3571310A496DD82 /* ModelCatalogSection.swift */; };
 		1FD467C8B819F44D580A3A3B /* CustomForegroundSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E3B8542031FEEC3B87D3EC /* CustomForegroundSegmenter.swift */; };
 		232C82B6D69CEEF57A9100B9 /* ProducerAuthorization.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE6E1830E4F056F9CABE541 /* ProducerAuthorization.swift */; };
+		2356B508D1DFA6D16ECE095E /* RoomProfileModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB78C6BA45DB1A1C6CAE39A8 /* RoomProfileModel.swift */; };
 		2515ADC2231AB4F4AF745F9D /* GestureConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8400120A4F4F62B7C02C75E6 /* GestureConfiguration.swift */; };
+		27BB66E9AF9867EF3F6C84A1 /* RoomProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78C1334F77D5314C5256E03C /* RoomProfileEditor.swift */; };
 		299F8E3CE0EAE3A27438B58C /* CustomMaskControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA4712B788C84CBEF265414 /* CustomMaskControls.swift */; };
 		29AA684525025A5D3389309D /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ED6BCE480775BAD10C84692 /* CameraStream.swift */; };
+		2B26412EB1116F4D3EAD9BDD /* RoomReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5302B71BEB1970E78B67C36A /* RoomReference.swift */; };
 		302F2F9102B075628167E35F /* InstalledSegmentationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30AFA6A072D39D9F98DDBD6F /* InstalledSegmentationModel.swift */; };
 		3062CC74D585258CB28E0A87 /* HandGestureDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF9EB74B5447CA4FFB7A83E8 /* HandGestureDetector.swift */; };
 		311965863F06070D8905A988 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A36C7AB8A905DDE72735ED2 /* ContentView.swift */; };
 		3294E3679A9662270D07E473 /* SegmentationRefiner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19A5AAEE242869145B4FDBA /* SegmentationRefiner.swift */; };
+		33CFA48E3CEE3A73ADCD4A6D /* RoomReferenceImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12B47F7565D437802AC09BF /* RoomReferenceImage.swift */; };
 		343D7B5201CF9597EB984196 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C36F03963DB0C71698755D0 /* main.swift */; };
 		346B1B1E658B526FC925D16D /* VideoBuffers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC2F1453FF2775E12223786 /* VideoBuffers.swift */; };
 		3678FEC8D8DB3EE8EDE76AE5 /* BackgroundLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2DA8A951A08E49AA84F9E39 /* BackgroundLibraryStore.swift */; };
+		39A92E1BB6A255090080B442 /* RoomProfileControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A87EDDDF90442098E2143A7 /* RoomProfileControls.swift */; };
 		39BF0E5448AE890723558CDF /* KeepMaskOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5FDD570EC4F192E5E1FCEB /* KeepMaskOverlay.swift */; };
+		39C19020D3E6CC878C02453C /* RoomAdaptation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B1D1C578525500DBAFB7CA /* RoomAdaptation.swift */; };
 		3A968138547AE595434B894A /* CameraDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C05F5E661B236F149157C273 /* CameraDevice.swift */; };
 		3C898AD6D19D32B4D56ABD71 /* CodexProcess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465BC0C5BD67058CF6443F9D /* CodexProcess.swift */; };
 		3F669E8F2426A48F57FE6481 /* CustomMaskTemporalFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA0C1248FE6F735CFBCCD39 /* CustomMaskTemporalFilter.swift */; };
@@ -35,25 +44,33 @@
 		463BFE8A333E5D2627051C42 /* AccessoryMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083702AD73080EFC8837E271 /* AccessoryMaterial.swift */; };
 		477D6481434F3C11151D1983 /* ProducerAuthorization.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE6E1830E4F056F9CABE541 /* ProducerAuthorization.swift */; };
 		4E718B1D9079DD4B49EE8835 /* DownloadableSegmentationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 126A453F1A8E0088AE90DA78 /* DownloadableSegmentationModel.swift */; };
+		51B787B3D3AA53A66B9AB5C5 /* AccessoryCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 282D6D42BDD44A73343B08E0 /* AccessoryCandidate.swift */; };
 		52DE5BBCE8B86B59A94BC34F /* CMIOProperties.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5846E3D1B1CDFAC444B48632 /* CMIOProperties.swift */; };
 		538F61977116B1EED2CA9183 /* SegmentationModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5414F1D449C9D0F50A1DCAEC /* SegmentationModelCatalog.swift */; };
+		5576907F367AEC1213E99AF1 /* RoomDifference.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3843F876ED45250A254EEC /* RoomDifference.swift */; };
 		5704B831F951F648489B9D5D /* VirtualCameraOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2343611B51258CA358E6DB1C /* VirtualCameraOutput.swift */; };
 		58D7A02CFD0FC4143E5DDCFC /* BackgroundControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70182A4C24CB8B5B7C0946C8 /* BackgroundControls.swift */; };
 		598050541D8DB208E25BF687 /* SegmentationModelDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D9786081E324F96E5D443B /* SegmentationModelDownloader.swift */; };
+		5BB90BC6FF98D1AD66315281 /* BackgroundProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49FE614267BBC3B70E3A6644 /* BackgroundProfileEditor.swift */; };
 		5CA2E6EF888416B112A20176 /* GestureReactionProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC88AAE5BC48873A0DE7D85 /* GestureReactionProcessor.swift */; };
 		61FB909FBFBF2E0B9C1861D3 /* CustomMaskSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89A45C780CFF02FD0CFB413C /* CustomMaskSettings.swift */; };
 		631F68E4DF4AD8A620ACF93F /* AccessoryPixelHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F680DE557C0F80A407E64D1C /* AccessoryPixelHistory.swift */; };
 		6456835E045C97DC52BA0E8E /* BackgroundModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545DC1660B33828E9F6E1391 /* BackgroundModel.swift */; };
 		654B4863D184440D5C7EC7AC /* ReactionCharacterArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71B3036C00B1B42D97134B4D /* ReactionCharacterArt.swift */; };
+		67E46FC3BF649888A49C5F87 /* BackgroundLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D63CAF74E075173619452D44 /* BackgroundLibrary.swift */; };
+		69930D92F6B2A71C51706E5F /* RoomProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91D5F6AEA45233CCBE3922CB /* RoomProfileStore.swift */; };
 		6E71F8D67258855249C396F5 /* BackgroundGeneratorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0C4A902D1B39B9CB56C804 /* BackgroundGeneratorView.swift */; };
 		6EFCAFA0A75A05696ED7874C /* FrameAnalysisStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58DA15A1425BEEADB0D58E0A /* FrameAnalysisStage.swift */; };
 		6FF1B9FE2627EDB524E163AF /* FrameHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22134456DFA51D2EF59005F /* FrameHandoff.swift */; };
+		6FFCF45D0C824BABBF4F50C0 /* BackgroundImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00D67BC602B7709F4633C235 /* BackgroundImage.swift */; };
 		7115FD2D787D73E09EBF93B8 /* CodexAppServerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7812516CBE599A8DF0342DAB /* CodexAppServerService.swift */; };
 		76E953B06817D6B703FDF373 /* SegmentationAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC48B9A4435AF241B974E3E0 /* SegmentationAnalyzer.swift */; };
 		781A6330A38CF0EF35EF028D /* GestureCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FCCE63A0F13AA7222F42B13 /* GestureCatalog.swift */; };
 		78510B67F21DD6584F5A870D /* CustomMaskRefiner.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08B6B84EEC25B0A55A3C1CC /* CustomMaskRefiner.swift */; };
 		7A2DA8FF1B2BD747E921C57D /* CameraConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F40161CB61A62F2523DCE71 /* CameraConfiguration.swift */; };
+		7CB15177FD0AD9D738105421 /* BackgroundCompositionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799927D90F0F7D776863FF5E /* BackgroundCompositionView.swift */; };
 		7F43776AD75500D05BC5037F /* AccessoryMotionSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB82EAB6C73516BBA8B310D /* AccessoryMotionSupport.swift */; };
+		831CB151D41F8DAFC1B09380 /* BackgroundThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA3620F8110AD6D8B0FB4080 /* BackgroundThumbnail.swift */; };
 		846A8E747D998B89FCE29153 /* CameraModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF7C97635A1CE2903C68CBD /* CameraModel.swift */; };
 		846CAA87D84A3153A975A680 /* GestureAnalysisWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36EA7A659AFE4748CCE1F6BB /* GestureAnalysisWorker.swift */; };
 		8561B92F1B3D352FB984D6D8 /* AccessorySceneHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52C315F896A00E43C87E7C9C /* AccessorySceneHistory.swift */; };
@@ -64,38 +81,56 @@
 		8EC2BB33A892A71FB9EF7373 /* HandGestureClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A648F0561C59708A61887312 /* HandGestureClassifier.swift */; };
 		8F9EDD0D94D93C8EB99365A5 /* ReactionSprites.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CDC0C6C29BAFBF73D04303F /* ReactionSprites.swift */; };
 		906F7AC3F3E924FCC108F83D /* SegmentationConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A2FD09047B221531148F38 /* SegmentationConfiguration.swift */; };
+		90E3AEC7B8C85826734E5A93 /* BackgroundLibraryTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B14262B4DF91BB9CA9B9F5FF /* BackgroundLibraryTile.swift */; };
+		91181FB6FAA07AAF83F912EC /* BackgroundMetadataEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A11FA8C989DB12C8E0E1F0 /* BackgroundMetadataEditor.swift */; };
 		95B5C6E101B375824583A8CF /* HandLandmarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FFD8A81AA6373A1D9EAC72D /* HandLandmarks.swift */; };
 		9745B9A90A7998C9D939CEA3 /* de.bettercam.camera.systemextension in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 349A4555FCEC89B9CD2D3F7F /* de.bettercam.camera.systemextension */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		97E9CA6EB06681E1882EE2E4 /* KeepMask.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A71751C24D16B99F017B8FF /* KeepMask.swift */; };
+		999DB585249F9BAFC9AFF05A /* RoomRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F6AD1A64AC5EAECF462E218 /* RoomRecognition.swift */; };
+		9E52407C91888330734622CB /* BackgroundLibraryScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72D1792A6DA4117B01F36223 /* BackgroundLibraryScope.swift */; };
 		A20674BB1B01B1D44A730768 /* CameraConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F40161CB61A62F2523DCE71 /* CameraConfiguration.swift */; };
+		A48E25BBBF86E29708EAD28B /* RoomLighting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50A711B99FA612FD0CE635D /* RoomLighting.swift */; };
+		A4A4C8FA504C1E9914AB588C /* RoomCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E18A6B20AD5EACF5A27B38 /* RoomCalibration.swift */; };
 		A53037C95A694B82783FC53C /* BackgroundProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF320EEAD520D02EC3543FF /* BackgroundProfile.swift */; };
 		A8D7F212B954C8DFF1CC29BE /* CodexServer.xpc in CopyFiles */ = {isa = PBXBuildFile; fileRef = 821CD20E682F67A0D077185E /* CodexServer.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A981C4148AF38C9BEFBC40EF /* GestureReactionPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A7DBC1A047101376A9550C /* GestureReactionPlayback.swift */; };
+		AAFE567E8184B686CCA7E724 /* BackgroundDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861E87D8863CF91D8ECBC1C6 /* BackgroundDesign.swift */; };
 		AB69FEBEE2AECDAA09583FDC /* GestureTriggerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8661C9A748FD8E009C98A0FE /* GestureTriggerState.swift */; };
 		AC26E214442943187AAF4E90 /* ReactionRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDF57A93DB84FCFDB61D5DE /* ReactionRenderer.swift */; };
 		ADA76DFBB15290E5E28C9F26 /* EdgeAwareMaskUpsampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ADC892CE0757BC8BE9A91C9 /* EdgeAwareMaskUpsampler.swift */; };
 		AFEF3B246EE410CEAE0E9F5A /* EdgeAwareMaskUpsampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ADC892CE0757BC8BE9A91C9 /* EdgeAwareMaskUpsampler.swift */; };
 		B2027582732DAE755D989B73 /* SegmentationModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22CFBA38FE299E70F4D5960C /* SegmentationModelStore.swift */; };
+		B257C06580E767B5E49D9459 /* RoomAdaptationCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203D37545548C621A01B2238 /* RoomAdaptationCache.swift */; };
 		B8260A6D0795974234AE414F /* GestureSettingsSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152E9A68ECE0F9739FCAC19D /* GestureSettingsSections.swift */; };
 		B93BCE60522C9682CBC71E52 /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3CD766CAAE863054D70781 /* ConfigurationView.swift */; };
+		BC3F9FFF3728432F5110EB10 /* BackgroundLibrarySidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B8B80F55E2FCB67318A37C /* BackgroundLibrarySidebar.swift */; };
 		BE0E952299C5E953B771754A /* ReactionCelebrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23F734CA7F5D743AACD8A5F0 /* ReactionCelebrations.swift */; };
+		C6459D4DDA2525BA351D67BA /* AccessoryProximity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3531E8C96FE923D8384C72E6 /* AccessoryProximity.swift */; };
 		C64FA70D743DFB4D8FC104F8 /* PixelComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC66E128993CCB9462615491 /* PixelComponents.swift */; };
 		C94AD9028B446CD9F365F6A9 /* VideoBuffers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC2F1453FF2775E12223786 /* VideoBuffers.swift */; };
 		CAA68E5CC796912C2F47C0B3 /* CodexBackgroundClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B271B76B6B0F6013E6293D7 /* CodexBackgroundClient.swift */; };
 		CD0C6D228CA03CA938DB9758 /* VirtualCameraDemand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 015A1EC8EA21C9DEECA20C93 /* VirtualCameraDemand.swift */; };
 		D0160BD48080C880E21EEA96 /* FrameHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22134456DFA51D2EF59005F /* FrameHandoff.swift */; };
+		D139EFDC3DAAFF9968F875E1 /* RoomSignature.swift in Sources */ = {isa = PBXBuildFile; fileRef = E907FF2468EF25AE0AFE3BD5 /* RoomSignature.swift */; };
+		D5D166BE3003B8D8113F6E94 /* RoomAlignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A215F527CAD0DA6A62858942 /* RoomAlignment.swift */; };
 		D825D5E71CCA7782BA336EA9 /* FrameComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB48463BFCEDC4FBDB73E7E /* FrameComposition.swift */; };
 		D99A786205144DB8BB7A476F /* AccessoryMaskRefiner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455A4B48121E6510E42E6BD9 /* AccessoryMaskRefiner.swift */; };
+		DAC65FEAFBDBB6111DB8647C /* RoomFingerprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1924B3748A3A0AB59D1567 /* RoomFingerprint.swift */; };
 		DE21A6C251B79920FFA8F5C2 /* FrameComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB48463BFCEDC4FBDB73E7E /* FrameComposition.swift */; };
+		DF7221F16589BC1EBDEB2F03 /* RoomProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55CD57CCA55F837F62C0B80D /* RoomProfile.swift */; };
 		E08225AA0B1498174DA535E3 /* ForegroundSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE8A1E8CA5E8091D8CABD002 /* ForegroundSegmenter.swift */; };
 		E4C66DC7737A220F1D1FEB1D /* CaptureEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A0F2C8DDABE959290D8A28 /* CaptureEngine.swift */; };
 		E52FFB2F9500B60909638FE2 /* AccessoryMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083702AD73080EFC8837E271 /* AccessoryMaterial.swift */; };
 		E74BAF580CBAAA61610B3BB5 /* AccessoryRegions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41A96462683B7E8025AD75B7 /* AccessoryRegions.swift */; };
+		EA82B6CFE1D8F2DEB8E317E0 /* BackgroundFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA369C1E86E95C2EA94D1B2E /* BackgroundFilter.swift */; };
+		EAE02605D3E1C214A9ED636D /* RoomTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9522970D9C57C404E4F3D3 /* RoomTranslation.swift */; };
 		EDA7812F7E5262A7D9FCD6CC /* GestureSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC9AD4A67A8CEAD5ADA1D1D /* GestureSettingsStore.swift */; };
 		EE898AA9E0BDE8EC12372775 /* RecognitionPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9BDE46939774931D40FD16 /* RecognitionPreset.swift */; };
 		F45D6D26C02B103FFB7229B5 /* SegmentationSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74494C742EEEFC85732DB36 /* SegmentationSettingsModel.swift */; };
 		F5BA852C58450A67EE22F6C8 /* ExtensionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E945DF3EB44DC394D533C9 /* ExtensionManager.swift */; };
+		F71EE1EEED1A0050DD6E0FD0 /* RoomLearner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D499013DC61CEECFB39487F /* RoomLearner.swift */; };
 		F763D89B75EA5F6A242E11F6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D991E7820B431D2DFE3FEDE9 /* Assets.xcassets */; };
+		FC86D921EE583CF33CEEC0ED /* BackgroundQuickList.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A53C24488585D1E949D15D /* BackgroundQuickList.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -140,6 +175,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00D67BC602B7709F4633C235 /* BackgroundImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundImage.swift; sourceTree = "<group>"; };
 		015A1EC8EA21C9DEECA20C93 /* VirtualCameraDemand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualCameraDemand.swift; sourceTree = "<group>"; };
 		083702AD73080EFC8837E271 /* AccessoryMaterial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryMaterial.swift; sourceTree = "<group>"; };
 		0A36C7AB8A905DDE72735ED2 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -147,73 +183,106 @@
 		126A453F1A8E0088AE90DA78 /* DownloadableSegmentationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadableSegmentationModel.swift; sourceTree = "<group>"; };
 		152E9A68ECE0F9739FCAC19D /* GestureSettingsSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureSettingsSections.swift; sourceTree = "<group>"; };
 		1EF320EEAD520D02EC3543FF /* BackgroundProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundProfile.swift; sourceTree = "<group>"; };
+		203D37545548C621A01B2238 /* RoomAdaptationCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomAdaptationCache.swift; sourceTree = "<group>"; };
 		22CFBA38FE299E70F4D5960C /* SegmentationModelStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationModelStore.swift; sourceTree = "<group>"; };
 		2343611B51258CA358E6DB1C /* VirtualCameraOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualCameraOutput.swift; sourceTree = "<group>"; };
 		23F734CA7F5D743AACD8A5F0 /* ReactionCelebrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionCelebrations.swift; sourceTree = "<group>"; };
+		282D6D42BDD44A73343B08E0 /* AccessoryCandidate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryCandidate.swift; sourceTree = "<group>"; };
+		28B1D1C578525500DBAFB7CA /* RoomAdaptation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomAdaptation.swift; sourceTree = "<group>"; };
 		2B271B76B6B0F6013E6293D7 /* CodexBackgroundClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexBackgroundClient.swift; sourceTree = "<group>"; };
+		2D3F107B1923160F9AB85F27 /* RoomLearningPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomLearningPreview.swift; sourceTree = "<group>"; };
+		2F6AD1A64AC5EAECF462E218 /* RoomRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomRecognition.swift; sourceTree = "<group>"; };
 		2FCCE63A0F13AA7222F42B13 /* GestureCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureCatalog.swift; sourceTree = "<group>"; };
 		30764A366BE67B1ACA09A7D3 /* AccessoryTemporalFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryTemporalFilter.swift; sourceTree = "<group>"; };
 		30AFA6A072D39D9F98DDBD6F /* InstalledSegmentationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstalledSegmentationModel.swift; sourceTree = "<group>"; };
 		349A4555FCEC89B9CD2D3F7F /* de.bettercam.camera.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = de.bettercam.camera.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
+		3531E8C96FE923D8384C72E6 /* AccessoryProximity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryProximity.swift; sourceTree = "<group>"; };
 		36EA7A659AFE4748CCE1F6BB /* GestureAnalysisWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureAnalysisWorker.swift; sourceTree = "<group>"; };
+		3ABEAFD334237E175C6ED48F /* RoomAdaptationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomAdaptationStore.swift; sourceTree = "<group>"; };
 		3BF7C97635A1CE2903C68CBD /* CameraModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraModel.swift; sourceTree = "<group>"; };
 		3F40161CB61A62F2523DCE71 /* CameraConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraConfiguration.swift; sourceTree = "<group>"; };
 		41A96462683B7E8025AD75B7 /* AccessoryRegions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryRegions.swift; sourceTree = "<group>"; };
+		41E18A6B20AD5EACF5A27B38 /* RoomCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomCalibration.swift; sourceTree = "<group>"; };
 		455A4B48121E6510E42E6BD9 /* AccessoryMaskRefiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryMaskRefiner.swift; sourceTree = "<group>"; };
 		465BC0C5BD67058CF6443F9D /* CodexProcess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexProcess.swift; sourceTree = "<group>"; };
+		4844712BD367B46BF8A6FD95 /* BackgroundLibraryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibraryModel.swift; sourceTree = "<group>"; };
+		49FE614267BBC3B70E3A6644 /* BackgroundProfileEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundProfileEditor.swift; sourceTree = "<group>"; };
 		4AA4712B788C84CBEF265414 /* CustomMaskControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskControls.swift; sourceTree = "<group>"; };
 		4CDC0C6C29BAFBF73D04303F /* ReactionSprites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionSprites.swift; sourceTree = "<group>"; };
 		4D7596EA12E792194C0FC9B2 /* CameraProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraProvider.swift; sourceTree = "<group>"; };
 		52C315F896A00E43C87E7C9C /* AccessorySceneHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessorySceneHistory.swift; sourceTree = "<group>"; };
+		5302B71BEB1970E78B67C36A /* RoomReference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomReference.swift; sourceTree = "<group>"; };
 		5414F1D449C9D0F50A1DCAEC /* SegmentationModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationModelCatalog.swift; sourceTree = "<group>"; };
 		545DC1660B33828E9F6E1391 /* BackgroundModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundModel.swift; sourceTree = "<group>"; };
+		55CD57CCA55F837F62C0B80D /* RoomProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomProfile.swift; sourceTree = "<group>"; };
 		5846E3D1B1CDFAC444B48632 /* CMIOProperties.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CMIOProperties.swift; sourceTree = "<group>"; };
 		58DA15A1425BEEADB0D58E0A /* FrameAnalysisStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameAnalysisStage.swift; sourceTree = "<group>"; };
+		5A1924B3748A3A0AB59D1567 /* RoomFingerprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomFingerprint.swift; sourceTree = "<group>"; };
 		5CC9AD4A67A8CEAD5ADA1D1D /* GestureSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureSettingsStore.swift; sourceTree = "<group>"; };
 		5ED6BCE480775BAD10C84692 /* CameraStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStream.swift; sourceTree = "<group>"; };
 		60808FB17F835879E2C719B1 /* CustomMaskDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskDecoder.swift; sourceTree = "<group>"; };
+		61A11FA8C989DB12C8E0E1F0 /* BackgroundMetadataEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundMetadataEditor.swift; sourceTree = "<group>"; };
 		61E945DF3EB44DC394D533C9 /* ExtensionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionManager.swift; sourceTree = "<group>"; };
 		64D8AFCA54FBD2668AFF2D10 /* BackgroundLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibraryView.swift; sourceTree = "<group>"; };
 		6AC2F1453FF2775E12223786 /* VideoBuffers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoBuffers.swift; sourceTree = "<group>"; };
 		6ADC892CE0757BC8BE9A91C9 /* EdgeAwareMaskUpsampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeAwareMaskUpsampler.swift; sourceTree = "<group>"; };
+		6D499013DC61CEECFB39487F /* RoomLearner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomLearner.swift; sourceTree = "<group>"; };
 		6FFD8A81AA6373A1D9EAC72D /* HandLandmarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandLandmarks.swift; sourceTree = "<group>"; };
 		70182A4C24CB8B5B7C0946C8 /* BackgroundControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundControls.swift; sourceTree = "<group>"; };
 		71B3036C00B1B42D97134B4D /* ReactionCharacterArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionCharacterArt.swift; sourceTree = "<group>"; };
+		72D1792A6DA4117B01F36223 /* BackgroundLibraryScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibraryScope.swift; sourceTree = "<group>"; };
+		74B8B80F55E2FCB67318A37C /* BackgroundLibrarySidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibrarySidebar.swift; sourceTree = "<group>"; };
 		7812516CBE599A8DF0342DAB /* CodexAppServerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerService.swift; sourceTree = "<group>"; };
+		78C1334F77D5314C5256E03C /* RoomProfileEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomProfileEditor.swift; sourceTree = "<group>"; };
+		799927D90F0F7D776863FF5E /* BackgroundCompositionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundCompositionView.swift; sourceTree = "<group>"; };
 		7A71751C24D16B99F017B8FF /* KeepMask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepMask.swift; sourceTree = "<group>"; };
 		7D9BDE46939774931D40FD16 /* RecognitionPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecognitionPreset.swift; sourceTree = "<group>"; };
 		821CD20E682F67A0D077185E /* CodexServer.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = CodexServer.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		8400120A4F4F62B7C02C75E6 /* GestureConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureConfiguration.swift; sourceTree = "<group>"; };
 		8568133F76938204D3BD452B /* FrameProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameProcessor.swift; sourceTree = "<group>"; };
+		861E87D8863CF91D8ECBC1C6 /* BackgroundDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDesign.swift; sourceTree = "<group>"; };
 		8661C9A748FD8E009C98A0FE /* GestureTriggerState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureTriggerState.swift; sourceTree = "<group>"; };
 		87A7DBC1A047101376A9550C /* GestureReactionPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureReactionPlayback.swift; sourceTree = "<group>"; };
 		89A45C780CFF02FD0CFB413C /* CustomMaskSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskSettings.swift; sourceTree = "<group>"; };
 		8A5FDD570EC4F192E5E1FCEB /* KeepMaskOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepMaskOverlay.swift; sourceTree = "<group>"; };
+		8A87EDDDF90442098E2143A7 /* RoomProfileControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomProfileControls.swift; sourceTree = "<group>"; };
 		8C36F03963DB0C71698755D0 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		8CA0C1248FE6F735CFBCCD39 /* CustomMaskTemporalFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskTemporalFilter.swift; sourceTree = "<group>"; };
 		8DDF57A93DB84FCFDB61D5DE /* ReactionRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionRenderer.swift; sourceTree = "<group>"; };
+		91D5F6AEA45233CCBE3922CB /* RoomProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomProfileStore.swift; sourceTree = "<group>"; };
 		99D9786081E324F96E5D443B /* SegmentationModelDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationModelDownloader.swift; sourceTree = "<group>"; };
 		9A0C4A902D1B39B9CB56C804 /* BackgroundGeneratorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundGeneratorView.swift; sourceTree = "<group>"; };
 		9BC88AAE5BC48873A0DE7D85 /* GestureReactionProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureReactionProcessor.swift; sourceTree = "<group>"; };
 		A19A5AAEE242869145B4FDBA /* SegmentationRefiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationRefiner.swift; sourceTree = "<group>"; };
+		A215F527CAD0DA6A62858942 /* RoomAlignment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomAlignment.swift; sourceTree = "<group>"; };
 		A648F0561C59708A61887312 /* HandGestureClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandGestureClassifier.swift; sourceTree = "<group>"; };
 		ADB82EAB6C73516BBA8B310D /* AccessoryMotionSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryMotionSupport.swift; sourceTree = "<group>"; };
 		AF3CD766CAAE863054D70781 /* ConfigurationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationView.swift; sourceTree = "<group>"; };
 		AF9EB74B5447CA4FFB7A83E8 /* HandGestureDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandGestureDetector.swift; sourceTree = "<group>"; };
+		B12B47F7565D437802AC09BF /* RoomReferenceImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomReferenceImage.swift; sourceTree = "<group>"; };
+		B14262B4DF91BB9CA9B9F5FF /* BackgroundLibraryTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibraryTile.swift; sourceTree = "<group>"; };
 		B22134456DFA51D2EF59005F /* FrameHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameHandoff.swift; sourceTree = "<group>"; };
 		B2DA8A951A08E49AA84F9E39 /* BackgroundLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibraryStore.swift; sourceTree = "<group>"; };
+		B50A711B99FA612FD0CE635D /* RoomLighting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomLighting.swift; sourceTree = "<group>"; };
 		BC66E128993CCB9462615491 /* PixelComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixelComponents.swift; sourceTree = "<group>"; };
 		BD070AACCAEAC0DF54EF36D5 /* BetterCamApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetterCamApp.swift; sourceTree = "<group>"; };
+		BF3843F876ED45250A254EEC /* RoomDifference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomDifference.swift; sourceTree = "<group>"; };
 		BFE6E1830E4F056F9CABE541 /* ProducerAuthorization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProducerAuthorization.swift; sourceTree = "<group>"; };
 		C05F5E661B236F149157C273 /* CameraDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraDevice.swift; sourceTree = "<group>"; };
+		CA3620F8110AD6D8B0FB4080 /* BackgroundThumbnail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundThumbnail.swift; sourceTree = "<group>"; };
+		CA369C1E86E95C2EA94D1B2E /* BackgroundFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundFilter.swift; sourceTree = "<group>"; };
 		CE8A1E8CA5E8091D8CABD002 /* ForegroundSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundSegmenter.swift; sourceTree = "<group>"; };
 		D067C0D4AD0B8B4569702957 /* BetterCam.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BetterCam.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D5A2FD09047B221531148F38 /* SegmentationConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationConfiguration.swift; sourceTree = "<group>"; };
+		D63CAF74E075173619452D44 /* BackgroundLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundLibrary.swift; sourceTree = "<group>"; };
 		D991E7820B431D2DFE3FEDE9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DB78C6BA45DB1A1C6CAE39A8 /* RoomProfileModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomProfileModel.swift; sourceTree = "<group>"; };
 		DC48B9A4435AF241B974E3E0 /* SegmentationAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationAnalyzer.swift; sourceTree = "<group>"; };
 		DC64A35D8EB89D159E1A1967 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Development.xcconfig; sourceTree = "<group>"; };
 		DCB48463BFCEDC4FBDB73E7E /* FrameComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameComposition.swift; sourceTree = "<group>"; };
+		E1A53C24488585D1E949D15D /* BackgroundQuickList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundQuickList.swift; sourceTree = "<group>"; };
 		E5E3B8542031FEEC3B87D3EC /* CustomForegroundSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomForegroundSegmenter.swift; sourceTree = "<group>"; };
+		E907FF2468EF25AE0AFE3BD5 /* RoomSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomSignature.swift; sourceTree = "<group>"; };
 		EC24548297D6B472F820B7FE /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		F042B747BE79D8124EEA0CC1 /* CodexExecutable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexExecutable.swift; sourceTree = "<group>"; };
 		F08B6B84EEC25B0A55A3C1CC /* CustomMaskRefiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskRefiner.swift; sourceTree = "<group>"; };
@@ -222,6 +291,7 @@
 		F680DE557C0F80A407E64D1C /* AccessoryPixelHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryPixelHistory.swift; sourceTree = "<group>"; };
 		F74494C742EEEFC85732DB36 /* SegmentationSettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationSettingsModel.swift; sourceTree = "<group>"; };
 		FD7A3CBC5F87BFF391D1B64A /* CodexXPCConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexXPCConnection.swift; sourceTree = "<group>"; };
+		FD9522970D9C57C404E4F3D3 /* RoomTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomTranslation.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -239,6 +309,8 @@
 		10C6200E705568E67E46DD3C /* Segmentation */ = {
 			isa = PBXGroup;
 			children = (
+				282D6D42BDD44A73343B08E0 /* AccessoryCandidate.swift */,
+				3531E8C96FE923D8384C72E6 /* AccessoryProximity.swift */,
 				E5E3B8542031FEEC3B87D3EC /* CustomForegroundSegmenter.swift */,
 				60808FB17F835879E2C719B1 /* CustomMaskDecoder.swift */,
 				F08B6B84EEC25B0A55A3C1CC /* CustomMaskRefiner.swift */,
@@ -247,6 +319,19 @@
 				126A453F1A8E0088AE90DA78 /* DownloadableSegmentationModel.swift */,
 				30AFA6A072D39D9F98DDBD6F /* InstalledSegmentationModel.swift */,
 				7D9BDE46939774931D40FD16 /* RecognitionPreset.swift */,
+				28B1D1C578525500DBAFB7CA /* RoomAdaptation.swift */,
+				3ABEAFD334237E175C6ED48F /* RoomAdaptationStore.swift */,
+				A215F527CAD0DA6A62858942 /* RoomAlignment.swift */,
+				BF3843F876ED45250A254EEC /* RoomDifference.swift */,
+				5A1924B3748A3A0AB59D1567 /* RoomFingerprint.swift */,
+				6D499013DC61CEECFB39487F /* RoomLearner.swift */,
+				B50A711B99FA612FD0CE635D /* RoomLighting.swift */,
+				55CD57CCA55F837F62C0B80D /* RoomProfile.swift */,
+				91D5F6AEA45233CCBE3922CB /* RoomProfileStore.swift */,
+				2F6AD1A64AC5EAECF462E218 /* RoomRecognition.swift */,
+				5302B71BEB1970E78B67C36A /* RoomReference.swift */,
+				E907FF2468EF25AE0AFE3BD5 /* RoomSignature.swift */,
+				FD9522970D9C57C404E4F3D3 /* RoomTranslation.swift */,
 				DC48B9A4435AF241B974E3E0 /* SegmentationAnalyzer.swift */,
 				D5A2FD09047B221531148F38 /* SegmentationConfiguration.swift */,
 				5414F1D449C9D0F50A1DCAEC /* SegmentationModelCatalog.swift */,
@@ -274,6 +359,10 @@
 		36DD6D3379A4879C056076D2 /* Backgrounds */ = {
 			isa = PBXGroup;
 			children = (
+				861E87D8863CF91D8ECBC1C6 /* BackgroundDesign.swift */,
+				CA369C1E86E95C2EA94D1B2E /* BackgroundFilter.swift */,
+				00D67BC602B7709F4633C235 /* BackgroundImage.swift */,
+				D63CAF74E075173619452D44 /* BackgroundLibrary.swift */,
 				B2DA8A951A08E49AA84F9E39 /* BackgroundLibraryStore.swift */,
 				1EF320EEAD520D02EC3543FF /* BackgroundProfile.swift */,
 				7812516CBE599A8DF0342DAB /* CodexAppServerService.swift */,
@@ -300,6 +389,10 @@
 				8568133F76938204D3BD452B /* FrameProcessor.swift */,
 				36EA7A659AFE4748CCE1F6BB /* GestureAnalysisWorker.swift */,
 				9BC88AAE5BC48873A0DE7D85 /* GestureReactionProcessor.swift */,
+				203D37545548C621A01B2238 /* RoomAdaptationCache.swift */,
+				41E18A6B20AD5EACF5A27B38 /* RoomCalibration.swift */,
+				DB78C6BA45DB1A1C6CAE39A8 /* RoomProfileModel.swift */,
+				B12B47F7565D437802AC09BF /* RoomReferenceImage.swift */,
 				015A1EC8EA21C9DEECA20C93 /* VirtualCameraDemand.swift */,
 				2343611B51258CA358E6DB1C /* VirtualCameraOutput.swift */,
 			);
@@ -360,9 +453,17 @@
 		BE132CDAE912145BECC6C7AA /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				799927D90F0F7D776863FF5E /* BackgroundCompositionView.swift */,
 				70182A4C24CB8B5B7C0946C8 /* BackgroundControls.swift */,
 				9A0C4A902D1B39B9CB56C804 /* BackgroundGeneratorView.swift */,
+				72D1792A6DA4117B01F36223 /* BackgroundLibraryScope.swift */,
+				74B8B80F55E2FCB67318A37C /* BackgroundLibrarySidebar.swift */,
+				B14262B4DF91BB9CA9B9F5FF /* BackgroundLibraryTile.swift */,
 				64D8AFCA54FBD2668AFF2D10 /* BackgroundLibraryView.swift */,
+				61A11FA8C989DB12C8E0E1F0 /* BackgroundMetadataEditor.swift */,
+				49FE614267BBC3B70E3A6644 /* BackgroundProfileEditor.swift */,
+				E1A53C24488585D1E949D15D /* BackgroundQuickList.swift */,
+				CA3620F8110AD6D8B0FB4080 /* BackgroundThumbnail.swift */,
 				AF3CD766CAAE863054D70781 /* ConfigurationView.swift */,
 				0A36C7AB8A905DDE72735ED2 /* ContentView.swift */,
 				4AA4712B788C84CBEF265414 /* CustomMaskControls.swift */,
@@ -370,6 +471,9 @@
 				8A5FDD570EC4F192E5E1FCEB /* KeepMaskOverlay.swift */,
 				124ACFFAE3571310A496DD82 /* ModelCatalogSection.swift */,
 				F5E0972352CB0F20374B164A /* PreviewView.swift */,
+				2D3F107B1923160F9AB85F27 /* RoomLearningPreview.swift */,
+				8A87EDDDF90442098E2143A7 /* RoomProfileControls.swift */,
+				78C1334F77D5314C5256E03C /* RoomProfileEditor.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -406,6 +510,7 @@
 			isa = PBXGroup;
 			children = (
 				D991E7820B431D2DFE3FEDE9 /* Assets.xcassets */,
+				4844712BD367B46BF8A6FD95 /* BackgroundLibraryModel.swift */,
 				545DC1660B33828E9F6E1391 /* BackgroundModel.swift */,
 				BD070AACCAEAC0DF54EF36D5 /* BetterCamApp.swift */,
 				3BF7C97635A1CE2903C68CBD /* CameraModel.swift */,
@@ -563,19 +668,34 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				51B787B3D3AA53A66B9AB5C5 /* AccessoryCandidate.swift in Sources */,
 				D99A786205144DB8BB7A476F /* AccessoryMaskRefiner.swift in Sources */,
 				463BFE8A333E5D2627051C42 /* AccessoryMaterial.swift in Sources */,
 				7F43776AD75500D05BC5037F /* AccessoryMotionSupport.swift in Sources */,
 				8C7BDFB38FF1A56287CF7127 /* AccessoryPixelHistory.swift in Sources */,
+				C6459D4DDA2525BA351D67BA /* AccessoryProximity.swift in Sources */,
 				E74BAF580CBAAA61610B3BB5 /* AccessoryRegions.swift in Sources */,
 				8561B92F1B3D352FB984D6D8 /* AccessorySceneHistory.swift in Sources */,
 				0DCFE52DF62A93845BEDD5C3 /* AccessoryTemporalFilter.swift in Sources */,
+				7CB15177FD0AD9D738105421 /* BackgroundCompositionView.swift in Sources */,
 				58D7A02CFD0FC4143E5DDCFC /* BackgroundControls.swift in Sources */,
+				AAFE567E8184B686CCA7E724 /* BackgroundDesign.swift in Sources */,
+				EA82B6CFE1D8F2DEB8E317E0 /* BackgroundFilter.swift in Sources */,
 				6E71F8D67258855249C396F5 /* BackgroundGeneratorView.swift in Sources */,
+				6FFCF45D0C824BABBF4F50C0 /* BackgroundImage.swift in Sources */,
+				67E46FC3BF649888A49C5F87 /* BackgroundLibrary.swift in Sources */,
+				1D2C814CF05DB8CCB87358CB /* BackgroundLibraryModel.swift in Sources */,
+				9E52407C91888330734622CB /* BackgroundLibraryScope.swift in Sources */,
+				BC3F9FFF3728432F5110EB10 /* BackgroundLibrarySidebar.swift in Sources */,
 				3678FEC8D8DB3EE8EDE76AE5 /* BackgroundLibraryStore.swift in Sources */,
+				90E3AEC7B8C85826734E5A93 /* BackgroundLibraryTile.swift in Sources */,
 				1305B25E6CB9725EB0644DEF /* BackgroundLibraryView.swift in Sources */,
+				91181FB6FAA07AAF83F912EC /* BackgroundMetadataEditor.swift in Sources */,
 				6456835E045C97DC52BA0E8E /* BackgroundModel.swift in Sources */,
 				A53037C95A694B82783FC53C /* BackgroundProfile.swift in Sources */,
+				5BB90BC6FF98D1AD66315281 /* BackgroundProfileEditor.swift in Sources */,
+				FC86D921EE583CF33CEEC0ED /* BackgroundQuickList.swift in Sources */,
+				831CB151D41F8DAFC1B09380 /* BackgroundThumbnail.swift in Sources */,
 				419AAFDEC15A312ACEDBCFB4 /* BetterCamApp.swift in Sources */,
 				52DE5BBCE8B86B59A94BC34F /* CMIOProperties.swift in Sources */,
 				7A2DA8FF1B2BD747E921C57D /* CameraConfiguration.swift in Sources */,
@@ -623,6 +743,26 @@
 				AC26E214442943187AAF4E90 /* ReactionRenderer.swift in Sources */,
 				8F9EDD0D94D93C8EB99365A5 /* ReactionSprites.swift in Sources */,
 				EE898AA9E0BDE8EC12372775 /* RecognitionPreset.swift in Sources */,
+				39C19020D3E6CC878C02453C /* RoomAdaptation.swift in Sources */,
+				B257C06580E767B5E49D9459 /* RoomAdaptationCache.swift in Sources */,
+				17D773192CB7634EB962C3BE /* RoomAdaptationStore.swift in Sources */,
+				D5D166BE3003B8D8113F6E94 /* RoomAlignment.swift in Sources */,
+				A4A4C8FA504C1E9914AB588C /* RoomCalibration.swift in Sources */,
+				5576907F367AEC1213E99AF1 /* RoomDifference.swift in Sources */,
+				DAC65FEAFBDBB6111DB8647C /* RoomFingerprint.swift in Sources */,
+				F71EE1EEED1A0050DD6E0FD0 /* RoomLearner.swift in Sources */,
+				0FE0B1427FA4244CFE89BFDC /* RoomLearningPreview.swift in Sources */,
+				A48E25BBBF86E29708EAD28B /* RoomLighting.swift in Sources */,
+				DF7221F16589BC1EBDEB2F03 /* RoomProfile.swift in Sources */,
+				39A92E1BB6A255090080B442 /* RoomProfileControls.swift in Sources */,
+				27BB66E9AF9867EF3F6C84A1 /* RoomProfileEditor.swift in Sources */,
+				2356B508D1DFA6D16ECE095E /* RoomProfileModel.swift in Sources */,
+				69930D92F6B2A71C51706E5F /* RoomProfileStore.swift in Sources */,
+				999DB585249F9BAFC9AFF05A /* RoomRecognition.swift in Sources */,
+				2B26412EB1116F4D3EAD9BDD /* RoomReference.swift in Sources */,
+				33CFA48E3CEE3A73ADCD4A6D /* RoomReferenceImage.swift in Sources */,
+				D139EFDC3DAAFF9968F875E1 /* RoomSignature.swift in Sources */,
+				EAE02605D3E1C214A9ED636D /* RoomTranslation.swift in Sources */,
 				76E953B06817D6B703FDF373 /* SegmentationAnalyzer.swift in Sources */,
 				906F7AC3F3E924FCC108F83D /* SegmentationConfiguration.swift in Sources */,
 				538F61977116B1EED2CA9183 /* SegmentationModelCatalog.swift in Sources */,

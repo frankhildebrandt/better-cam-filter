@@ -33,7 +33,9 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   Masken-Compositing und Sample-Puffer. Masken werden in normalisierten Koordinaten
   auf das bereits zugeschnittene Kamerabild abgebildet, ohne erneuten Aspect-Fill-Crop.
   `AccessoryMaskRefiner` begrenzt die Analysebreite auf die gewählte Zubehör-Auflösung.
-  `AccessoryRegions` ergänzt begrenzt verbundene Komponenten. `AccessoryTemporalFilter`
+  Für die Suche nach Zubehör liest BetterCam die ursprüngliche Vision-Maske, sofern
+  keine Maskenkorrektur vorliegt. Die Kantenverfeinerung der Personenmaske läuft so
+  erst für die Ausgabe. `AccessoryRegions` ergänzt begrenzt verbundene Komponenten. `AccessoryTemporalFilter`
   bestätigt nur zusätzliche Zubehörpixel; die aktuelle hochauflösende Personenmaske
   und explizite Schutzbereiche bleiben davon unabhängig.
   Weitere Filter werden vor dem Rendern in `FrameProcessor` ergänzt und gelten

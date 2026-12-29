@@ -200,6 +200,7 @@ struct ConfigurationView: View {
     }
 
     @ViewBuilder private var recognitionSections: some View {
+        RoomProfileNotice(rooms: camera.rooms)
         Section {
             Picker("Aufnahme-Preset", selection: Binding(
                 get: { RecognitionPreset.matching(settings.configuration) },

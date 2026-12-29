@@ -20,26 +20,58 @@ App. Ein offenes Terminal oder ein vorab gestarteter Server ist nicht erforderli
 Die App sucht Codex im `PATH`, in den üblichen Homebrew-Verzeichnissen, unter
 `~/.npm-global/bin` und `~/.local/bin` sowie im installierten Codex-App-Bundle.
 
-1. Unter **Einstellungen → Hintergründe** auf **Neues Profil …** klicken; der Generator verlinkt diesen Bereich über **Profile verwalten …**.
-2. Einen Profilnamen und den **Pre-Prompt** mit den festen Vorgaben eintragen,
-   beispielsweise Raumstil, Farben oder Markenregeln.
-3. Optional über **Bilder hinzufügen …** Logos, Stilvorlagen und andere
-   Referenzbilder importieren. BetterCam speichert eigene PNG-Kopien; die
-   ursprünglichen Dateien müssen anschließend nicht mehr verfügbar sein.
-4. **Profil speichern**, im Hauptfenster **Hintergrund erzeugen …** öffnen, das Profil auswählen und bei Bedarf im Feld
-   **Zusätzlicher Kontext** die Wünsche für dieses einzelne Bild ergänzen.
-5. **Hintergrund erzeugen** klicken. Das fertige Bild wird als Kamerahintergrund
-   aktiviert. Die Kamera muss zum Generieren nicht laufen.
+### Ein Bild gestalten
 
-Pre-Prompt und **alle** Profilbilder werden bei jeder Generierung erneut
-übergeben. Der Zusatzkontext kann leer bleiben. Profile können unter
-**Einstellungen → Hintergründe** bearbeitet oder gelöscht werden.
-Die Sidebar zeigt die acht neuesten Mediathek-Bilder als Miniaturen. Über **Alle Bilder …**
-oder **Mediathek öffnen …** im Generator lassen sich alle importierten und erzeugten Bilder auswählen. Ein Klick aktiviert
-das Bild als Kamerahintergrund; das aktive Bild ist markiert. Neue Bilder werden
-automatisch dauerhaft gespeichert, die neuesten stehen zuerst. Sie bleiben auch
-nach einem App-Neustart und nach dem Löschen des zugehörigen Profils verfügbar.
-Ein bereits vorhandenes `last-background.png` wird einmalig in die Mediathek übernommen.
+1. Im Hauptfenster **Hintergrund erzeugen …** öffnen. Mit **Ohne Profil** genügt eine
+   Bildbeschreibung oder eine Szenenidee wie **Atelier**, **Alpen**, **Bibliothek** oder **Orbit**.
+2. Bei Bedarf Stil und Licht auswählen. Die **Sitzposition** bestimmt, wo Codex Platz
+   für Kopf und Schultern lassen soll. Die Silhouette zeigt den gewünschten Bereich.
+3. **Anfrage prüfen …** zeigt die Bildbeschreibung und die Namen der Referenzbilder.
+   Der optionale Name in der Mediathek bleibt lokal.
+4. **Hintergrund erzeugen** speichert das fertige Bild in der Mediathek. Wer während eines
+   Gesprächs experimentiert, kann **Nach dem Erzeugen aktivieren** ausschalten. BetterCam
+   merkt sich die Wahl. Die Kamera muss zum Erzeugen eines Bildes nicht laufen.
+
+Für wiederkehrende Vorgaben unter **Profile verwalten … → Neues Profil …** einen Namen
+und den **Pre-Prompt** eintragen. Über **Bilder hinzufügen …** lassen sich Logos und
+Stilvorlagen als PNG-Kopien hinterlegen. Bei Verwendung des Profils überträgt BetterCam
+den Pre-Prompt und alle Referenzbilder zusammen mit der aktuellen Bildbeschreibung an
+Codex. Profile lassen sich unter **Einstellungen → Hintergründe** bearbeiten und löschen.
+
+### Mediathek
+
+Im Hauptfenster zeigt **Schnellzugriff** bis zu vier Favoriten und füllt die übrigen
+der acht Plätze mit den neuesten Bildern. Im Dropdown kannst du auch **Alle Bilder**,
+**Favoriten**, **Generiert**, **Ohne Ordner**, einen Ordner oder einen Tag auswählen.
+Bei mehr als acht Treffern blätterst du mit den Pfeilen. BetterCam merkt sich den Filter
+und öffnet die Mediathek im gewählten Bereich. Ist ein Ordner ausgewählt, landen neue
+Importe aus dem Hauptfenster dort.
+
+Ein Klick auf die Miniatur aktiviert den Hintergrund sofort. Der Stern ändert nur den
+Favoritenstatus. Mit Rechtsklick → **Bearbeiten …** änderst du Namen, Ordner und Tags,
+während dein Kamerabild unverändert bleibt.
+
+In der **Mediathek …** ändert die Auswahl allein den Kamera-Ausgang nicht. Mit
+**Als Hintergrund verwenden** oder **⌘↩** wird das ausgewählte Bild aktiv.
+
+- **Importieren …** kopiert ein oder mehrere Bilder in den geöffneten Ordner der Mediathek.
+  Hochformatfotos berücksichtigen die hinterlegte Bildausrichtung.
+- Über das Ordnersymbol einen Ordner anlegen. Das Menü daneben benennt ihn um oder
+  entfernt ihn. Seine Bilder bleiben unter **Ohne Ordner** erhalten.
+- **Bearbeiten …** ändert Name, Ordner und kommaseparierte Tags. Über den Stern
+  markierst du Favoriten. Mit **⌘-Klick** oder den Auswahlkreisen lassen sich mehrere
+  Bilder verschieben, mit Tags versehen oder als Favoriten markieren.
+- Die Suche berücksichtigt Bildnamen, Ordner und Tags gleichzeitig. Sortiere nach
+  Datum oder Name. **Generiert** zeigt die mit dieser Version erzeugten Bilder.
+  Bei älteren Einträgen wurde die Herkunft noch nicht gespeichert.
+- Im **Papierkorb** kannst du Bilder wiederherstellen oder endgültig löschen.
+  Die ursprünglichen Dateien bleiben erhalten. Um den aktiven Hintergrund zu entfernen,
+  zuerst ein anderes Bild wählen oder den Filter deaktivieren.
+
+Beim ersten Speichern werden alte Mediathek-Einträge um die neuen Verwaltungsdaten
+ergänzt. Die Bilddateien behalten ihre bisherigen Namen und Speicherorte. Ein vorhandenes
+`last-background.png` wird einmalig übernommen. Auch nach dem Löschen eines Profils
+bleiben die damit erzeugten Bilder verfügbar.
 
 Profile, importierte Bilder und die Mediathek liegen im
 Application-Support-Verzeichnis der App unter `BetterCam/Backgrounds`.

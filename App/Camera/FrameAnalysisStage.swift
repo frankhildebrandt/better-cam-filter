@@ -29,11 +29,14 @@ final class FrameAnalysisStage {
     }
     /// Rear gesture reactions need a person mask while they play.
     var reactionsNeedMask = false
+    var calibration: RoomCalibration?
     private let analyzer = SegmentationAnalyzer()
     private var nextFrame: TimeInterval = 0
     private var inputSize = CGSize.zero
 
     func reset() {
+        calibration?.report(.interrupted)
+        calibration = nil
         analyzer.reset()
         nextFrame = 0
         inputSize = .zero
@@ -56,6 +59,12 @@ final class FrameAnalysisStage {
         }
         let foreground = FrameComposition.aspectFill(CIImage(cvPixelBuffer: input), in: outputConfiguration.bounds)
         let segmentation = backgroundEnabled || reactionsNeedMask ? Result { try analyzer.analyze(foreground) } : nil
+        if let calibration, backgroundEnabled {
+            let raw = try? segmentation?.get().rawPerson
+            if calibration.observe(foreground, at: time.seconds, person: raw ?? (try? analyzer.samplePerson(foreground))) {
+                self.calibration = nil
+            }
+        }
         if case .failure = segmentation { analyzer.reset() }
         return AnalyzedFrame(input: input, time: time, foreground: foreground, segmentation: segmentation)
     }

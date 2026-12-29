@@ -17,7 +17,9 @@ generated: true
 - **Modelle:** Download-Katalog und Import eigener Core-ML-Modelle.
 - **Hintergründe:** Generierungsprofile, Referenzbilder und Server-Verbindung.
 
-Im Hauptfenster bleiben Start/Stopp, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
+Im Hauptfenster bleiben Start/Stopp, Raumprofile, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
+Ein aktives Raumprofil nutzt die Personenerkennung von Apple Vision. Mit **Ohne Profil**
+gelten wieder das hier gewählte Modell und seine Maskeneinstellungen.
 
 ### Gesten-Reactions
 
@@ -73,13 +75,16 @@ dünnem Anschlusskabel empfiehlt sich **Mikrofon · Feine Kabel**.
 
 | Aufnahme-Preset | Modell | Zubehörbreite | Geeignet für |
 | --- | --- | --- | --- |
+| Stuhl & Mikrofon · Schnell | Apple Vision | 512 Pixel | Bei niedriger Bildrate mit Stuhl und Mikrofon |
 | Mikrofon · Feine Kabel | Apple Vision | 1024 Pixel | Dünne Kabel, feine Streben und reflektierende Stecker |
 | Mikrofon · Ausgewogen | Apple Vision | 768 Pixel | Mikrofon und Arm, wenn die höchste Detailstufe die Bildrate zu stark senkt |
 | Videocall · Standard | Apple Vision | 512 Pixel | Breite Arme und geringeren Rechenaufwand |
 | Freistehendes Mikrofon | Apple Vision · Vordergrundobjekte | 1024 Pixel | Ein Mikrofon abseits der Person, mit zusätzlicher Personen- und Zubehörerkennung |
 
-Die drei Presets für Apple Vision verwenden die präzise Personenmaske und ergänzen
-das Zubehör separat. Einzelne Einstellungen lassen sich anschließend anpassen.
+**Stuhl & Mikrofon · Schnell** nutzt die ausgewogene Vision-Qualität und reduziert
+auch die Personenanalyse auf 512 Pixel Breite. Feine Haare und Kabel können dabei
+verloren gehen. Die anderen Presets verwenden die präzise Personenmaske bei bis
+zu 768 Pixeln Breite. Einzelne Einstellungen lassen sich anschließend anpassen.
 Passt die Kombination zu keinem Preset, zeigt die App **Benutzerdefiniert**.
 Die Auswahl wird für den nächsten Start gespeichert.
 

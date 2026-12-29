@@ -3,6 +3,7 @@ import SwiftUI
 struct BackgroundControls: View {
     @ObservedObject var camera: CameraModel
     @ObservedObject var backgrounds: BackgroundModel
+    @ObservedObject var library: BackgroundLibraryModel
     @Binding var choosingBackground: Bool
     @Binding var showingGenerator: Bool
     @Binding var showingLibrary: Bool
@@ -23,9 +24,9 @@ struct BackgroundControls: View {
                 libraryPreviews
                 HStack {
                     Button("Importieren …", systemImage: "plus") { choosingBackground = true }
+                        .disabled(library.isImporting)
                     Spacer(minLength: 4)
-                    Button("Alle Bilder …") { showingLibrary = true }
-                        .disabled(backgrounds.library.isEmpty)
+                    Button("Mediathek …") { showingLibrary = true }
                 }
                 .controlSize(.small)
             }
@@ -40,7 +41,7 @@ struct BackgroundControls: View {
                     Text(backgrounds.status).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if let error = backgrounds.libraryError {
+            if let error = library.error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(.orange).textSelection(.enabled)
             }
@@ -51,7 +52,7 @@ struct BackgroundControls: View {
 
     @ViewBuilder
     private var libraryPreviews: some View {
-        if backgrounds.library.isEmpty {
+        if !library.contents.images.contains(where: { !$0.isTrashed }) {
             Button { choosingBackground = true } label: {
                 VStack(spacing: 8) {
                     Image(systemName: "photo.badge.plus").font(.title2)
@@ -65,39 +66,11 @@ struct BackgroundControls: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [4])))
             }
             .buttonStyle(.plain)
+            .disabled(library.isImporting)
             .accessibilityLabel("Hintergrundbild importieren")
         } else {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 10) {
-                ForEach(backgrounds.library.prefix(8)) { entry in
-                    thumbnailButton(entry)
-                }
-            }
+            BackgroundQuickList(model: library, camera: camera) { showingLibrary = true }
         }
-    }
-
-    private func thumbnailButton(_ entry: GeneratedBackground) -> some View {
-        let isActive = camera.backgroundLibraryID == entry.id && camera.backgroundEnabled
-        return Button { backgrounds.select(entry, camera: camera) } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                BackgroundThumbnail(url: backgrounds.imageURL(entry), height: 68)
-                    .overlay(alignment: .bottomTrailing) {
-                        if isActive {
-                            Image(systemName: "checkmark.circle.fill")
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.accentColor)
-                                .font(.body).padding(5)
-                                .shadow(color: .black.opacity(0.2), radius: 2)
-                        }
-                    }
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isActive ? Color.accentColor : .clear, lineWidth: 2))
-                Text(entry.name).font(.caption2).lineLimit(1)
-                    .foregroundStyle(isActive ? .primary : .secondary)
-            }
-        }
-        .buttonStyle(.plain)
-        .help("„\(entry.name)“ als Hintergrund verwenden")
-        .accessibilityLabel(entry.name)
-        .accessibilityValue(isActive ? "Aktiver Hintergrund" : "")
     }
 
     private var keepMaskControls: some View {

@@ -1,10 +1,11 @@
 enum RecognitionPreset: CaseIterable, Identifiable {
-    case fineCables, balancedMicrophone, videoCall, freestandingMicrophone
+    case live, videoCall, balancedMicrophone, fineCables, freestandingMicrophone
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .live: "Stuhl & Mikrofon · Schnell"
         case .fineCables: "Mikrofon · Feine Kabel"
         case .balancedMicrophone: "Mikrofon · Ausgewogen"
         case .videoCall: "Videocall · Standard"
@@ -14,6 +15,7 @@ enum RecognitionPreset: CaseIterable, Identifiable {
 
     var hint: String {
         switch self {
+        case .live: "Für flüssige Anrufe mit Stuhl und Mikrofon. Vision arbeitet ausgewogen, Person und Zubehör werden mit bis zu 512 Pixeln Breite analysiert. Feine Haare und Kabel können fehlen."
         case .fineCables: "Für dünne Kabel, Stecker und schmale Streben am Mikrofonarm. Die Zubehör-Erkennung nutzt bis zu 1024 Pixel Breite."
         case .balancedMicrophone: "Für Mikrofon und Arm bei regelmäßigen Videoanrufen. 768 Pixel bieten einen Mittelweg zwischen Kabeldetails und Rechenzeit."
         case .videoCall: "Für breite Mikrofonarme und knappere Rechenzeit. Die Zubehör-Erkennung nutzt bis zu 512 Pixel Breite."
@@ -28,9 +30,10 @@ enum RecognitionPreset: CaseIterable, Identifiable {
         let detail: AccessoryDetail = switch self {
         case .fineCables, .freestandingMicrophone: .veryFine
         case .balancedMicrophone: .fine
-        case .videoCall: .standard
+        case .live, .videoCall: .standard
         }
-        return AppleRecognitionSettings(quality: .accurate, analysisWidth: 768, accessoryDetail: detail)
+        return AppleRecognitionSettings(quality: self == .live ? .balanced : .accurate,
+                                        analysisWidth: self == .live ? 512 : 768, accessoryDetail: detail)
     }
 
     func applying(to configuration: SegmentationConfiguration) -> SegmentationConfiguration {
