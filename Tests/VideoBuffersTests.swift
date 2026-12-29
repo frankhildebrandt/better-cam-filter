@@ -55,4 +55,48 @@ struct VideoBuffersTests {
         #expect(throws: (any Error).self) { try VideoBuffers.makePixelBuffer(from: pool) }
         #expect(held.count == 8)
     }
+
+    @Test func repeatingAnInputFrameOnlyScalesItOncePerOutputSize() throws {
+        let input = OutputConfiguration(resolution: .fullHD1080, frameRate: 15)
+        let output = OutputConfiguration(resolution: .hd720, frameRate: 60)
+        let inputPool = try VideoBuffers.makePool(configuration: input)
+        let outputPool = try VideoBuffers.makePool(configuration: output)
+        let first = try VideoBuffers.makePixelBuffer(from: inputPool)
+        let second = try VideoBuffers.makePixelBuffer(from: inputPool)
+        var frames = LatestCameraFrame()
+        var resizeCount = 0
+        func resize(_ buffer: CVPixelBuffer) throws -> CVPixelBuffer {
+            resizeCount += 1
+            return try VideoBuffers.makePixelBuffer(from: outputPool)
+        }
+
+        frames.receive(first, for: input, at: 1)
+        let direct = try frames.image(for: input, at: 1, resize: resize)
+        #expect(direct === first)
+        #expect(resizeCount == 0)
+        let scaled = try frames.image(for: output, at: 1, resize: resize)
+        let repeated = try frames.image(for: output, at: 1.02, resize: resize)
+        #expect(scaled === repeated)
+        #expect(resizeCount == 1)
+
+        frames.receive(second, for: input, at: 1.07)
+        let next = try frames.image(for: output, at: 1.08, resize: resize)
+        #expect(next !== scaled)
+        #expect(resizeCount == 2)
+    }
+
+    @Test func invalidFramesAndRepeatedReadsCannotExtendTheBlackoutDeadline() throws {
+        let input = OutputConfiguration(resolution: .hd720)
+        let frame = try VideoBuffers.makePixelBuffer(from: VideoBuffers.makePool(configuration: input))
+        let wrongSize = try VideoBuffers.makePixelBuffer(from: VideoBuffers.makePool(width: 8, height: 8))
+        var frames = LatestCameraFrame()
+        frames.receive(frame, for: input, at: 5)
+        frames.receive(wrongSize, for: input, at: 5.4)
+        let live = frames.image(for: input, at: 5.499) { $0 }
+        #expect(live === frame)
+        #expect(frames.image(for: input, at: 5.5) { $0 } == nil)
+        frames.receive(frame, for: input, at: 6)
+        let resumed = frames.image(for: input, at: 6) { $0 }
+        #expect(resumed === frame)
+    }
 }

@@ -7,17 +7,17 @@ final class VirtualCameraOutput {
     private var device: CMIODeviceID?
     private var stream: CMIOStreamID?
     private var bufferQueue: CMSimpleQueue?
-    private var nextDiscovery = Date.distantPast
+    private var nextDiscovery: TimeInterval = 0
     private var lastEnqueued: TimeInterval = 0
 
-    func send(_ sample: CMSampleBuffer) throws -> Bool {
+    func send(_ sample: CMSampleBuffer, permit: PrivacyOutputGate.Permit) throws -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
         if bufferQueue == nil {
-            guard Date() >= nextDiscovery else { return false }
-            nextDiscovery = Date().addingTimeInterval(2)
+            guard now >= nextDiscovery else { return false }
+            nextDiscovery = now + 2
             try connect()
         }
         guard let bufferQueue else { return false }
-        let now = ProcessInfo.processInfo.systemUptime
         guard CMSimpleQueueGetCount(bufferQueue) < CMSimpleQueueGetCapacity(bufferQueue) else {
             if now - lastEnqueued > 1 {
                 disconnect()
@@ -26,7 +26,10 @@ final class VirtualCameraOutput {
             return true
         }
         let retained = Unmanaged.passRetained(sample)
-        let status = CMSimpleQueueEnqueue(bufferQueue, element: retained.toOpaque())
+        guard let status = permit.commit({ CMSimpleQueueEnqueue(bufferQueue, element: retained.toOpaque()) }) else {
+            retained.release()
+            return false
+        }
         if status != noErr {
             retained.release()
             disconnect()
@@ -45,7 +48,7 @@ final class VirtualCameraOutput {
             try CMIOProperties.configure(candidateStream, for: configuration)
             var queue: Unmanaged<CMSimpleQueue>?
             try VideoBuffers.check(CMIOStreamCopyBufferQueue(candidateStream, { _, _, _ in }, nil, &queue))
-            let ownedQueue = queue?.takeRetainedValue()
+            guard let ownedQueue = queue?.takeRetainedValue() else { throw VideoError.allocation }
             try VideoBuffers.check(CMIODeviceStartStream(candidate, candidateStream))
             device = candidate
             stream = candidateStream
@@ -64,7 +67,7 @@ final class VirtualCameraOutput {
         bufferQueue = nil
         stream = nil
         device = nil
-        nextDiscovery = .distantPast
+        nextDiscovery = 0
         lastEnqueued = 0
     }
 }

@@ -85,10 +85,11 @@ enum AccessoryRegions {
         guard let first = alpha.firstIndex(where: { $0 > 200 }), let last = alpha.lastIndex(where: { $0 > 200 })
         else { return empty }
         let top = first / width, bottom = last / width
-        let personArea = alpha[first...last].count(where: { $0 > 200 })
         let categories = (0..<count).map { AccessoryMaterial.category(rgba, at: $0 * 4) }
         let candidates = candidates(in: categories, person: alpha, rgba: rgba, width: width, height: height)
-        guard !candidates.isEmpty else { return empty }
+        guard candidates.contains(where: { $0.material < midtone }) else { return empty }
+        let attachable = candidates.count(where: { $0.material != highlight })
+        let personArea = alpha[first...last].count(where: { $0 > 200 })
         let shoulderStart = top + (bottom - top) / 3
         let torsoStart = top + (bottom - top) * 55 / 100
         var result = alpha
@@ -104,7 +105,8 @@ enum AccessoryRegions {
         for pass in 0..<maxPasses {
             func eligible(_ index: Int) -> Bool {
                 let candidate = candidates[index]
-                return candidate.material != highlight && (pass < 2 || candidate.slender) && !accepted.contains(index)
+                return candidate.material != highlight && (pass > 0 || candidate.material != midtone)
+                    && (pass < 2 || candidate.slender) && !accepted.contains(index)
             }
             guard candidates.indices.contains(where: eligible) else { break }
             let proximity = AccessoryProximity(anchors, width: width, height: height, reach: reach)
@@ -116,7 +118,7 @@ enum AccessoryRegions {
                     shoulder: pass == 0 ? shoulderStart..<torsoStart : nil, limit: min(count / 5, remaining))
                 else { continue }
                 if candidate.material == midtone {
-                    guard pass > 0, proximity.distance[contact] <= 1,
+                    guard proximity.distance[contact] <= 1,
                           touchesHardware(region, categories: categories, evidence: evidence, width: width, height: height)
                     else { continue }
                 }
@@ -143,7 +145,7 @@ enum AccessoryRegions {
                            evidence: &evidence, original: alpha, remaining: &remaining, width: width, height: height)
                 }
             }
-            if accepted.count == previousCount || accepted.count == candidates.count { break }
+            if accepted.count == previousCount || accepted.count == attachable { break }
         }
         // A specular reflection can be almost white. Complete only compact islands
         // enclosed by accepted hardware, leaving the gaps between separate rails open.

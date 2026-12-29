@@ -95,7 +95,7 @@ struct BackgroundQuickList: View {
         let active = activeID == entry.id
         return VStack(alignment: .leading, spacing: 4) {
             Button { model.select(entry, camera: camera) } label: {
-                BackgroundThumbnail(url: model.imageURL(entry), height: 88)
+                BackgroundThumbnail(model: model, entry: entry, height: 88)
                     .overlay(alignment: .bottomTrailing) {
                         if active {
                             Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)

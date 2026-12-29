@@ -1,11 +1,19 @@
-import ImageIO
 import SwiftUI
 
 struct BackgroundThumbnail: View {
     let url: URL
     var height: CGFloat = 112
+    var contentMode: ContentMode = .fill
+    var validate: (() throws -> URL)?
     @State private var thumbnail: CGImage?
     @State private var failed = false
+
+    private static let images: NSCache<NSURL, CGImage> = {
+        let images = NSCache<NSURL, CGImage>()
+        images.totalCostLimit = 32 * 1024 * 1024
+        images.countLimit = 96
+        return images
+    }()
 
     var body: some View {
         Color.black.opacity(0.12)
@@ -13,7 +21,7 @@ struct BackgroundThumbnail: View {
             .frame(maxWidth: height * 16 / 9)
             .overlay {
                 if let thumbnail {
-                    Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
+                    Image(decorative: thumbnail, scale: 1).resizable().aspectRatio(contentMode: contentMode)
                 } else if failed {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                         .accessibilityLabel("Bild nicht verfügbar").help("Das Bild konnte nicht geladen werden.")
@@ -25,39 +33,27 @@ struct BackgroundThumbnail: View {
             .task(id: url, priority: .utility) {
                 thumbnail = nil
                 failed = false
-                let image = await ThumbnailCache.shared.image(for: url)
-                guard !Task.isCancelled else { return }
-                thumbnail = image
-                failed = image == nil
+                do {
+                    let source = try validate?() ?? url
+                    if let cached = Self.images.object(forKey: source as NSURL) {
+                        thumbnail = cached
+                        return
+                    }
+                    let image = try await BackgroundImages.shared.read(source, maxDimension: 512)
+                    try Task.checkCancellation()
+                    Self.images.setObject(image, forKey: source as NSURL, cost: image.bytesPerRow * image.height)
+                    thumbnail = image
+                } catch {
+                    if !Task.isCancelled { failed = true }
+                }
             }
             .onDisappear { thumbnail = nil }
     }
 }
 
-/// Serialize image decoding and share downsampled previews between the grid and sidebar.
-private actor ThumbnailCache {
-    static let shared = ThumbnailCache()
-    private let images = NSCache<NSURL, CGImage>()
-
-    private init() {
-        images.totalCostLimit = 32 * 1024 * 1024
-        images.countLimit = 96
-    }
-
-    func image(for url: URL) -> CGImage? {
-        guard !Task.isCancelled else { return nil }
-        if let cached = images.object(forKey: url as NSURL) { return cached }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 512,
-            kCGImageSourceShouldCacheImmediately: true
-        ]
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              !Task.isCancelled,
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-              !Task.isCancelled else { return nil }
-        images.setObject(image, forKey: url as NSURL, cost: image.bytesPerRow * image.height)
-        return image
+extension BackgroundThumbnail {
+    /// Validate the library path even when reusing a cached thumbnail.
+    init(model: BackgroundLibraryModel, entry: GeneratedBackground, height: CGFloat) {
+        self.init(url: model.imageURL(entry), height: height, validate: { try model.validatedImageURL(entry) })
     }
 }

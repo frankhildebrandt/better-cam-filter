@@ -14,7 +14,7 @@ struct SegmentationAnalysis {
 final class SegmentationAnalyzer {
     var configuration = SegmentationConfiguration() {
         didSet {
-            if configuration.customModelURL != oldValue.customModelURL
+            if configuration.provider != .custom || configuration.customModelURL != oldValue.customModelURL
                 || configuration.inferenceSettings != oldValue.inferenceSettings { custom = nil }
             reset()
         }

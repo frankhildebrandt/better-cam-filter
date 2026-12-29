@@ -14,6 +14,8 @@ struct CustomMaskSettings: Codable, Equatable, Sendable {
     static let stabilized = Self(threshold: 0.5, transition: 1, edgeInset: 0, temporalStrength: 1)
     static let microphoneSetup = Self(threshold: 0.5, transition: 1, edgeInset: 0, temporalStrength: 1,
                                       personSupport: true, accessorySupport: true)
+    /// Vision's object mask is already complete; only cut its soft edge back to avoid a halo of the old room.
+    static let objectCutout = Self(threshold: 0.65, transition: 0.5, edgeInset: 0, temporalStrength: 0)
     static let detailed = Self(threshold: 0.35, transition: 0.12, edgeInset: 0.5)
     static let cleanEdges = Self(threshold: 0.55, transition: 0.12, edgeInset: 2)
 

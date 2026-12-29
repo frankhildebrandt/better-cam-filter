@@ -6,7 +6,7 @@ import OSLog
 
 /// Provider callbacks and timer state are confined to `queue`.
 final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendable {
-    let queue = DispatchQueue(label: "de.bettercam.extension", qos: .userInitiated)
+    let queue = DispatchQueue(label: "de.bettercam.extension", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private(set) var device: CMIOExtensionDevice!
     private var source: CameraStream!
     private var sink: CameraStream!
@@ -17,8 +17,7 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
     private var timer: DispatchSourceTimer?
     private var consuming = false
     private var generation = 0
-    private var latestBuffer: CVPixelBuffer?
-    private var lastReceived: Double = 0
+    private var latestFrame = LatestCameraFrame()
     private var black: CVPixelBuffer
     private var outputPool: CVPixelBufferPool
     private let context = CIContext(options: [.cacheIntermediates: false])
@@ -28,7 +27,7 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
     init(localizedName: String) throws {
         outputPool = try VideoBuffers.makePool()
         black = try VideoBuffers.makePixelBuffer(from: outputPool)
-        CIContext().render(CIImage(color: .black).cropped(to: CameraConfiguration.bounds), to: black)
+        context.render(CIImage(color: .black).cropped(to: CameraConfiguration.bounds), to: black)
         super.init()
         device = CMIOExtensionDevice(localizedName: localizedName,
                                      deviceID: CameraConfiguration.deviceID, legacyDeviceID: nil, source: self)
@@ -124,8 +123,7 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
     private func clearProducer() {
         sinkRunning = false
         producer = nil
-        latestBuffer = nil
-        lastReceived = 0
+        latestFrame = LatestCameraFrame()
         generation += 1
         consuming = false
     }
@@ -134,7 +132,6 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
         guard sourceClients > 0 || sinkRunning else {
             timer?.cancel()
             timer = nil
-            latestBuffer = nil
             return
         }
         guard timer == nil else { return }
@@ -149,13 +146,17 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
         consumeNext()
         guard sourceClients > 0 else { return }
         let now = CMClockGetTime(CMClockGetHostTimeClock())
-        // Never freeze the last camera frame after a stop, crash, or stalled producer.
-        var buffer = sinkRunning && now.seconds - lastReceived < 0.5 ? (latestBuffer ?? black) : black
         let configuration = source.configuration
-        if CVPixelBufferGetWidth(buffer) != configuration.width || CVPixelBufferGetHeight(buffer) != configuration.height {
-            guard let resized = try? VideoBuffers.makePixelBuffer(from: outputPool) else { return }
-            context.render(FrameComposition.aspectFill(CIImage(cvPixelBuffer: buffer), in: configuration.bounds), to: resized)
-            buffer = resized
+        let buffer: CVPixelBuffer
+        do {
+            buffer = try latestFrame.image(for: configuration, at: now.seconds) { input in
+                let resized = try VideoBuffers.makePixelBuffer(from: outputPool)
+                context.render(FrameComposition.aspectFill(CIImage(cvPixelBuffer: input), in: configuration.bounds), to: resized)
+                return resized
+            } ?? black
+        } catch {
+            // All output buffers are still held by clients. Skip this tick and retry on the next.
+            return
         }
         guard let sample = try? VideoBuffers.makeSampleBuffer(buffer, at: now, duration: configuration.frameDuration) else { return }
         source.stream.send(sample, discontinuity: [], hostTimeInNanoseconds: UInt64(now.seconds * 1_000_000_000))
@@ -165,10 +166,10 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
         guard sinkRunning, !consuming, let producer else { return }
         consuming = true
         let requestGeneration = generation
-        sink.stream.consumeSampleBuffer(from: producer) { [weak self] sample, sequence, _, _, error in
+        sink.stream.consumeSampleBuffer(from: producer) { [weak self] sample, sequence, _, hasMore, error in
             guard let self else { return }
             // CoreMediaIO completes consumption asynchronously; rejoin the provider queue.
-            let delivery = SinkDelivery(sample: sample, sequence: sequence, failed: error != nil)
+            let delivery = SinkDelivery(sample: error == nil ? sample : nil, sequence: sequence, hasMore: hasMore)
             self.queue.async { self.receive(delivery, generation: requestGeneration) }
         }
     }
@@ -176,18 +177,16 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
     private func receive(_ delivery: SinkDelivery, generation requestGeneration: Int) {
         guard requestGeneration == generation else { return }
         consuming = false
-        guard sinkRunning, !delivery.failed, let sample = delivery.sample else { return }
+        guard sinkRunning, let sample = delivery.sample else { return }
         let now = CMClockGetTime(CMClockGetHostTimeClock())
-        if let buffer = sample.imageBuffer,
-           CVPixelBufferGetWidth(buffer) == sink.configuration.width,
-           CVPixelBufferGetHeight(buffer) == sink.configuration.height,
-           CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA {
-            latestBuffer = buffer
-            lastReceived = now.seconds
+        if let buffer = sample.imageBuffer {
+            latestFrame.receive(buffer, for: sink.configuration, at: now.seconds)
         }
         sink.stream.notifyScheduledOutputChanged(CMIOExtensionScheduledOutput(
             sequenceNumber: delivery.sequence, hostTimeInNanoseconds: UInt64(now.seconds * 1_000_000_000)
         ))
+        // A 15 FPS client can receive from a 60 FPS producer. Drain pending frames between output ticks.
+        if delivery.hasMore { consumeNext() }
     }
 }
 
@@ -195,5 +194,5 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource, @unchecked Sendab
 private struct SinkDelivery: @unchecked Sendable {
     let sample: CMSampleBuffer?
     let sequence: UInt64
-    let failed: Bool
+    let hasMore: Bool
 }

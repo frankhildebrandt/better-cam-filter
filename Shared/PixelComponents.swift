@@ -43,13 +43,20 @@ enum PixelComponents {
         compactMap(categories, width: width, height: height) { $0.pixels }
     }
 
-    /// Visit components in raster order, reusing the run buffer across discarded regions.
-    /// Scan only the two adjacent rows, including diagonals at either end of each run.
     static func compactMap<T>(_ categories: [UInt8], width: Int, height: Int,
                               _ transform: (Region) -> T?) -> [T] {
-        guard width > 0, height > 0, categories.count / width == height, categories.count % width == 0 else { return [] }
-        var unvisited = categories
         var result = [T]()
+        forEachRegion(categories, width: width, height: height) { region in
+            if let value = transform(region) { result.append(value) }
+        }
+        return result
+    }
+
+    /// Visit components in raster order, reusing the run buffer across discarded regions.
+    /// Scan only the two adjacent rows, including diagonals at either end of each run.
+    static func forEachRegion(_ categories: [UInt8], width: Int, height: Int, _ visit: (Region) -> Void) {
+        guard width > 0, height > 0, categories.count / width == height, categories.count % width == 0 else { return }
+        var unvisited = categories
         var region = Region()
         var nextStart = 0
         while let start = unvisited[nextStart...].firstIndex(where: { $0 != 0 }) {
@@ -86,8 +93,7 @@ enum PixelComponents {
                 if row > 0 { scan(row - 1) }
                 if row + 1 < height { scan(row + 1) }
             }
-            if let value = transform(region) { result.append(value) }
+            visit(region)
         }
-        return result
     }
 }

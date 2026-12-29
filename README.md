@@ -13,12 +13,21 @@ Die Astro-Website liegt unter [`website/`](website/README.md). Der
 GitHub-Releases werden mit dem Workflow **Release macOS** gebaut, signiert und
 notarisiert. Einmaliges Secret-Setup und Release-Ablauf: [docs/releases.md](docs/releases.md).
 
-Native macOS-Webcam-App in SwiftUI mit Kameraauswahl, verarbeiteter Live-Vorschau
-und einer CoreMediaIO Camera Extension als virtuelle Kamera **BetterCam**.
-Optional ersetzt Apple Vision oder ein importiertes Core-ML-Modell den Hintergrund
-durch ein eigenes Bild. Die Ausgabe lässt sich von HD (1280 × 720) bis 4K (3840 × 2160) und mit 15 bis 60 FPS konfigurieren; Standard ist Full HD mit 30 FPS.
-Die Kameraverarbeitung läuft lokal. Optional lassen sich neue Hintergrundbilder
-über einen lokalen Codex App Server erzeugen.
+BetterCam ist eine native SwiftUI-App für macOS. Wähle eine Kamera, ersetze auf Wunsch den
+Hintergrund mit Apple Vision oder Core ML und nutze **BetterCam** als virtuelle Kamera
+in deinen Video-Apps. Die Ausgabe reicht von HD (1280 × 720) bis 4K (3840 × 2160) mit
+15 bis 60 FPS. Standard ist Full HD mit 30 FPS. Die Kameraverarbeitung läuft lokal.
+Optional lassen sich neue Hintergrundbilder über einen lokalen Codex App Server erzeugen.
+
+Im **aktuellen Quellstand** kannst du [Szenen speichern](#szenen-speichern-und-wechseln),
+[Modelle mit einem Videoclip vergleichen](#modelle-mit-einem-videoclip-vergleichen),
+[Modellkopien verwalten](#installierte-modelle-verwalten) und
+[Hintergründe als PNG exportieren](#mediathek-und-speicherung). Außerdem kannst du
+[Gesten lokal üben](#gesten-reactions), bei Abwesenheit das
+[Bild verdecken](#automatische-privatsphäre) und [adaptiv Energie sparen](#adaptiv-energie-sparen).
+
+Für die Arbeit am Quellcode fasst [AGENTS.md](AGENTS.md) die Zuständigkeiten der
+Targets, die lokalen Tests und die Grenzen beim Umgang mit Kameradaten zusammen.
 
 Das App-Icon liegt in `App/Assets.xcassets/AppIcon.appiconset` mit allen macOS-Größen
 von 16 bis 1024 Pixeln. Xcode erzeugt daraus das Dock-/Finder-Icon; der App-Kopf nutzt
@@ -59,9 +68,9 @@ Apple-Developer-Konto erforderlich. Der Download ist über das öffentliche GitH
    die Erweiterung installieren und in den macOS-Systemeinstellungen erlauben.
    Je nach macOS-Version unter **Allgemein → Anmeldeobjekte & Erweiterungen →
    Kameraerweiterungen** oder **Datenschutz & Sicherheit**. macOS kann einen Neustart verlangen.
-3. Unter **Einstellungen → Kamera** deine Quelle wählen. In deiner Video-App
-   **BetterCam** auswählen und BetterCam beim ersten Start der Webcam den Kamerazugriff erlauben.
-   Bereits geöffnete Video-Apps gegebenenfalls neu starten.
+3. Unter **Einstellungen → Kamera** deine Quelle wählen. Im Hauptfenster
+   **Kamera starten** und den Kamerazugriff erlauben. In deiner Video-App
+   **BetterCam** auswählen. Bereits geöffnete Video-Apps gegebenenfalls neu starten.
 
 Optional ZIP und `SHA256SUMS.txt` in denselben Ordner laden und dort prüfen:
 
@@ -72,6 +81,11 @@ shasum -a 256 -c SHA256SUMS.txt
 Persönliche Hintergrundbilder und Modellgewichte sind nicht im App-Paket enthalten.
 Eigene Bilder lassen sich importieren, optionale Modelle direkt in den Einstellungen laden.
 Die Vorschau funktioniert auch ohne aktivierte virtuelle Kamera.
+
+> **Versionshinweis** · Download und Screenshots zeigen 0.1.0. Szenen, Videovergleich,
+> Modellreparatur, Mediathek mit Favoriten und PNG-Export, lokale Gestentests,
+> automatische Privatsphäre und adaptives Energiesparen sind im aktuellen Quellstand
+> enthalten. Für diese Funktionen die App wie unten beschrieben selbst bauen.
 
 ## Screenshots
 
@@ -183,6 +197,7 @@ Grundlage: [Apple: System Extensions and DriverKit](https://developer.apple.com/
 4. Die Kameraerweiterung in den Systemeinstellungen erlauben. Je nach macOS-Version
    unter **Allgemein → Anmeldeobjekte & Erweiterungen → Kameraerweiterungen** oder
    **Datenschutz & Sicherheit**. macOS kann einen Neustart verlangen.
+   Danach unter **Ausgabe** auf **BetterCam neu starten** klicken. Vorher bleibt das Bild in Video-Apps schwarz.
 5. Unter **Einstellungen → Kamera** die Quelle auswählen.
 6. In der Video-App **BetterCam** als Kamera wählen. Bereits geöffnete Video-Apps
    gegebenenfalls neu starten, damit sie das neue Gerät entdecken. Beim ersten Start
@@ -191,8 +206,8 @@ Grundlage: [Apple: System Extensions and DriverKit](https://developer.apple.com/
 ### Menüleiste und Kamerastart
 
 Beim Schließen des Fensters bleibt BetterCam in der macOS-Menüleiste erreichbar.
-Über das Kamerasymbol lässt sich das Fenster wieder öffnen, die laufende Kamera stoppen
-oder BetterCam beenden.
+Über das Kamerasymbol kannst du im aktuellen Quellstand das Fenster wieder öffnen, eine gespeicherte Szene
+laden, die laufende Kamera stoppen oder BetterCam beenden.
 
 Sobald eine Video-App den virtuellen Kamerastream **BetterCam** öffnet, startet
 die ausgewählte Webcam. Wenn die letzte Video-App den Stream schließt, gibt
@@ -208,22 +223,66 @@ Für den automatischen Start mit einer älteren Installation unter **Einstellung
 Ausgabe** die mitgelieferte Kameraerweiterung erneut aktivieren.
 
 **Importieren …** speichert einen Hintergrund in der Mediathek und aktiviert den Filter.
-Der Schalter stellt auf das unveränderte Kamerabild zurück. Der aktive Hintergrund wird pro Sitzung gesetzt.
+BetterCam richtet neu importierte Fotos nach ihrer gespeicherten Orientierung aus.
+Die PNG-Kopien für Hintergründe und Referenzbilder haben maximal 4096 Pixel an der
+längsten Seite. Die Originaldateien bleiben unverändert.
+Der Schalter **Hintergrund ersetzen** schaltet die Ersetzung aus und wieder ein.
+Nach einem Neustart wählst du ein Bild oder lädst eine Szene.
+
+### HyprAvatar-Bühne
+
+[HyprAvatar](https://github.com/frankhildebrandt/hyprmac/blob/main/Docs/HyprAvatar.md) kann dich live auf
+seiner Bühne zeigen. BetterCam liefert dafür dein Kamerabild und die Personenmaske, ein ausgewählter
+Hintergrund ist nicht nötig. In HyprAvatar **Figur → Aussehen → Live-Kamera** wählen.
+BetterCam muss laufen und eine Kamera ausgewählt haben, startet die Webcam dann selbst
+und gibt sie wieder frei, wenn die Figur die Bühne verlässt. Solange die Bühne verbunden ist, steht im Menü der
+Menüleiste **Auf der HyprAvatar-Bühne**. **Kamera stoppen** gilt auch für die Bühne.
+
+- Bei sichtbarem Kamerabild erhält HyprAvatar die Farben des ganzen Bilds und die Maske.
+  Das Zimmer blendet erst HyprAvatar aus. Wenn die automatische Privatsphäre das Bild
+  verdeckt, schickt BetterCam der Bühne nur Schwarz mit leerer Maske und setzt das
+  Gesichtstracking aus.
+- Die Bilder verlassen den Mac nicht. BetterCam gibt sie nur an ein HyprAvatar mit gültiger Signatur
+  und Hardened Runtime aus demselben Developer-Team.
+- Ersatzhintergrund und Reactions erscheinen nur in Vorschau und virtueller Kamera, nicht auf der Bühne.
+
+Video-Apps können auch die ganze Bühne sehen, mit dir oder einer anderen Figur. Schalte dafür im Hauptfenster,
+im Menü der Menüleiste oder unter **Einstellungen → Ausgabe** die **HyprAvatar-Bühne als Kamera** ein.
+In der Video-App bleibt **BetterCam** die Kamera, umschalten kannst du auch während eines Gesprächs.
+
+- Das Fenster von HyprAvatar muss offen sein, es darf aber verdeckt sein. Fehlt die Bühne, erscheint das
+  Abwesenheitsbild. Dein Kamerabild geht in dieser Einstellung nie direkt an die Video-App.
+- Die Webcam läuft dann nur, wenn die Figur auf der Bühne sie braucht oder du eine Vorschau offen hast.
+- Die Vorschau in BetterCam zeigt weiterhin dein Kamerabild, nicht die Bühne.
+- Übertragen wird nur das Bild. Ton und Stimme der Figur gehören nicht dazu.
+- HyprAvatar zeichnet mit 1920 × 1080 Pixeln und bis zu 60 FPS. Bei einem anderen Ausgabeformat skaliert BetterCam.
+
+Eine Figur in HyprAvatar kann dich auch nachmachen: Kopf, Blinzeln und Lächeln. In HyprAvatar **Figur → Mach mich
+nach** wählen und in der ersten Sekunde geradeaus schauen, damit BetterCam deine normale Haltung lernt. Für die
+Kamera gilt dasselbe wie oben, im Menü steht dann **Eine Figur in HyprAvatar macht dich nach**. HyprAvatar bekommt
+dafür kein Bild, sondern je Bild nur fünf Zahlen: drei Winkel, Augen und Lächeln. Bei mehreren Menschen zählt das
+größte Gesicht. Die Bühne und das Gesichtstracking verbinden sich unabhängig voneinander.
+Ist einer der beiden lokalen Anschlüsse belegt, kann der andere weiterhin arbeiten.
 
 ## Hintergründe mit Codex erzeugen
 
-Voraussetzung ist eine aktuelle Codex CLI auf **demselben Mac** mit angemeldetem
-Konto und verfügbarer Bildgenerierung. Einmalig im Terminal anmelden:
+> Diese Anleitung beschreibt den aktuellen Quellstand. Im Download 0.1.0 fehlen
+> der Verbindungstest, die Anfragevorschau und die neuen Mediathekfunktionen.
+
+Für die Kamera, die lokale Bilderkennung und den Import eigener Hintergründe
+brauchst du kein Codex-Konto. Die optionale Bildgenerierung setzt eine aktuelle
+Codex CLI auf **demselben Mac** voraus. Melde dich im Terminal mit einem Konto an,
+das Bildgenerierung unterstützt.
 
 ```sh
 codex login
 ```
 
-BetterCam startet den App Server beim Klick auf **Hintergrund erzeugen** automatisch
-und beendet den eigenen Prozess nach Erfolg, Fehler, Abbruch oder beim Beenden der
-App. Ein offenes Terminal oder ein vorab gestarteter Server ist nicht erforderlich.
-Die App sucht Codex im `PATH`, in den üblichen Homebrew-Verzeichnissen, unter
-`~/.npm-global/bin` und `~/.local/bin` sowie im installierten Codex-App-Bundle.
+Unter **Einstellungen → Hintergründe → Verbindung** kannst du mit **Verbindung prüfen**
+testen, ob der lokale Codex App Server antwortet. Dafür ist kein Profil nötig.
+BetterCam sendet nur die Protokollinitialisierung und trennt die Verbindung danach.
+Nach spätestens 15 Sekunden endet die Prüfung. Sie startet keine Generierung, überträgt
+keine Profilinhalte und prüft weder die Anmeldung noch das verfügbare Bildkontingent.
 
 ### Ein Bild gestalten
 
@@ -239,11 +298,17 @@ Die App sucht Codex im `PATH`, in den üblichen Homebrew-Verzeichnissen, unter
 
 Für wiederkehrende Vorgaben unter **Profile verwalten … → Neues Profil …** einen Namen
 und den **Pre-Prompt** eintragen. Über **Bilder hinzufügen …** lassen sich Logos und
-Stilvorlagen als PNG-Kopien hinterlegen. Bei Verwendung des Profils überträgt BetterCam
-den Pre-Prompt und alle Referenzbilder zusammen mit der aktuellen Bildbeschreibung an
-Codex. Profile lassen sich unter **Einstellungen → Hintergründe** bearbeiten und löschen.
+Stilvorlagen hinzufügen. BetterCam erstellt PNG-Kopien ohne EXIF- und GPS-Daten.
+Fehlt eine Referenz, ist sie beschädigt oder sind die Kopien zusammen größer als
+45 MiB, stoppt die Generierung vor dem Verbindungsaufbau.
 
-### Mediathek
+Bei jeder Generierung gehen die Beschreibung und bei gewähltem Profil dessen Name,
+Pre-Prompt und alle Referenzbilder über Codex an OpenAI. Kamerabilder bleiben lokal.
+Profile lassen sich unter **Einstellungen → Hintergründe** bearbeiten und löschen.
+Wechselst du während der Generierung das Bild oder schaltest du den Filter aus,
+behält BetterCam deine neuere Auswahl bei.
+
+### Mediathek und Speicherung
 
 Im Hauptfenster zeigt **Schnellzugriff** bis zu vier Favoriten und füllt die übrigen
 der acht Plätze mit den neuesten Bildern. Im Dropdown kannst du auch **Alle Bilder**,
@@ -271,55 +336,72 @@ In der **Mediathek …** ändert die Auswahl allein den Kamera-Ausgang nicht. Mi
   Bei älteren Einträgen wurde die Herkunft noch nicht gespeichert.
 - Im **Papierkorb** kannst du Bilder wiederherstellen oder endgültig löschen.
   Die ursprünglichen Dateien bleiben erhalten. Um den aktiven Hintergrund zu entfernen,
-  zuerst ein anderes Bild wählen oder den Filter deaktivieren.
+  wähle zuerst ein anderes Bild. Das gilt auch bei ausgeschaltetem Filter. Eine
+  Szene mit einem Bild im Papierkorb lässt sich nach dem Wiederherstellen wieder laden.
+- Die Mediathek zeigt den Speicherbedarf und fehlende Bilder an. **Als PNG …** exportiert
+  das gespeicherte Bild unverändert. Dabei entsteht keine Aufnahme der Kamera.
 
 Beim ersten Speichern werden alte Mediathek-Einträge um die neuen Verwaltungsdaten
 ergänzt. Die Bilddateien behalten ihre bisherigen Namen und Speicherorte. Ein vorhandenes
 `last-background.png` wird einmalig übernommen. Auch nach dem Löschen eines Profils
 bleiben die damit erzeugten Bilder verfügbar.
 
+Kann BetterCam die Mediathek nicht lesen, startet es keine Generierung. Scheitert
+erst das Speichern, bleibt das fertige Bild bis zum Beenden der App im Arbeitsspeicher.
+Im Hauptfenster kannst du es mit **Erneut speichern** ohne neue Anfrage in die
+Mediathek übernehmen. Über **Ungespeichertes Bild … → Bild kopieren** kannst du
+es auch in eine andere App einfügen. Beim Beenden warnt BetterCam vor einem
+ungespeicherten Bild.
+
 Profile, importierte Bilder und die Mediathek liegen im
 Application-Support-Verzeichnis der App unter `BetterCam/Backgrounds`.
-Das ausgewählte Profil und die Codex-Verbindungseinstellungen bleiben nach einem Neustart erhalten;
-der aktive Kamerahintergrund wird weiterhin pro Sitzung gesetzt.
+Das ausgewählte Profil und die Codex-Verbindungseinstellungen bleiben nach einem Neustart
+erhalten. Den Kamerahintergrund aktivierst du pro Sitzung direkt oder über eine Szene.
 
-Unter **Einstellungen → Hintergründe → Verbindung** ist **Codex automatisch bei Bedarf starten** standardmäßig
-aktiviert. Ein eingebetteter, separat signierter XPC-Dienst startet
+### Automatischer Start und eigener Server
+
+**Codex automatisch bei Bedarf starten** ist standardmäßig aktiviert. BetterCam
+sucht Codex im `PATH`, in den üblichen Homebrew-Verzeichnissen, unter
+`~/.npm-global/bin`, `~/.local/bin` und in der Codex-App unter `/Applications` oder
+`~/Applications`. Für Prüfung und Generierung startet ein eingebetteter, separat signierter XPC-Dienst
 `codex app-server --listen stdio://` und transportiert dessen JSON-RPC-Nachrichten
-über Pipes. Der Hilfsdienst läuft außerhalb der App-Sandbox, damit Codex auf seine
+über Pipes. Nach Erfolg, Fehler, Abbruch oder beim Beenden der App wird der eigene
+Prozess beendet. Der Hilfsdienst läuft außerhalb der App-Sandbox, damit Codex auf seine
 bestehende Anmeldung und Konfiguration zugreifen kann. BetterCam selbst und die
-Kameraerweiterung behalten ihre macOS-Sandbox; die Kameraerweiterung erhält keinen
-Netzwerkzugriff. Es wird kein API-Key in BetterCam gespeichert.
+Kameraerweiterung behalten ihre macOS-Sandbox. Die App darf über die Systemdialoge
+ausgewählte Dateien lesen und schreiben (`com.apple.security.files.user-selected.read-write`).
+So kannst du Bilder, Modelle und Videoclips öffnen und PNG-Kopien exportieren.
+Die Kameraerweiterung erhält keinen Netzwerkzugriff. BetterCam speichert keinen API-Key.
 
 Wer einen eigenen App Server verwenden möchte, deaktiviert den automatischen Start
 und trägt eine lokale WebSocket-Adresse ein, beispielsweise `ws://127.0.0.1:4500`.
 Diesen Server mit `codex app-server --listen ws://127.0.0.1:4500` selbst starten.
-Die App akzeptiert ausschließlich Loopback-Adressen und beendet extern gestartete
-Server nicht.
+Die App akzeptiert ausschließlich lokale `ws://`-Adressen mit `127.0.0.1`, `localhost`
+oder `[::1]`, ohne Anmeldedaten, Abfrageparameter oder Fragment. BetterCam lehnt
+Weiterleitungen ab. Selbst gestartete Server bleiben nach der Nutzung aktiv.
+
 Für jede Generierung wird ein eigener temporärer Thread mit `workspace-write` und
 `approvalPolicy: never` angelegt. Interaktive Freigabeanfragen werden abgelehnt.
-**Abbrechen** unterbricht den laufenden Turn. Bei Fehlern bleibt das bisherige
+**Abbrechen** unterbricht den laufenden Turn. Für den Verbindungsaufbau gelten
+15 Sekunden, für die anschließende Generierung 15 Minuten. Bei einem Fehler oder Abbruch bleibt das bisherige
 Kamerahintergrundbild aktiv.
 
-Zur Bildgenerierung werden Pre-Prompt, Zusatzkontext und Profilbilder über Codex
-an OpenAI übertragen. Die laufenden Kamerabilder werden dafür nicht verwendet.
-Bildgenerierung muss vom verwendeten Codex-Konto unterstützt werden; BetterCam
-zeigt Fehler des Servers an. Der optionale WebSocket-Transport des App Servers ist
+BetterCam zeigt Fehler des Servers an. Der optionale WebSocket-Transport des App Servers ist
 experimentell. Protokollgrundlage: [offizielle OpenAI-Dokumentation zum Codex App Server](https://learn.chatgpt.com/docs/app-server).
 
 ## Einstellungen und Modellauswahl
 
-**Einstellungen …** unten in der Seitenleiste oder **BetterCam → Einstellungen …** (`⌘,`)
-öffnet ein Fenster im Stil der macOS-Systemeinstellungen mit Kategorien und gruppierten Formularen:
+Die Einstellungen öffnest du unten in der Seitenleiste oder über **BetterCam →
+Einstellungen …** (`⌘,`). Im aktuellen Quellstand gibt es sechs Kategorien.
 
-- **Kamera:** gespeicherte Kameraquelle und aktueller Eingangsstatus.
-- **Ausgabe:** Auflösung, Bildrate und Aktivierung der virtuellen Kamera.
-- **Gesten:** lokale Handerkennung, gespeicherte Reaction-Zuordnungen und Live-Tests.
-- **Bilderkennung:** aktives Modell, Ausführungsparameter, Maskenoptimierung und Maskenvorschau.
-- **Modelle:** Download-Katalog und Import eigener Core-ML-Modelle.
-- **Hintergründe:** Generierungsprofile, Referenzbilder und Server-Verbindung.
+- **Kamera** · Quelle, Eingangsstatus, automatische Privatsphäre und Energiesparen
+- **Ausgabe** · Auflösung, Bildrate und Aktivierung der virtuellen Kamera
+- **Gesten** · Handerkennung, Reaction-Zuordnungen und lokale Vorschau
+- **Bilderkennung** · Aktives Modell, Ausführungsparameter, Maskenoptimierung und Maskenvorschau
+- **Modelle** · Videovergleich, Download, Import und Verwaltung lokaler Core-ML-Modelle
+- **Hintergründe** · Generierungsprofile, Referenzbilder und Serververbindung
 
-Im Hauptfenster bleiben Start/Stopp, Raumprofile, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
+Im Hauptfenster bleiben Start/Stopp, Szenen, Raumprofile, Hintergrundauswahl und Schutzmarkierungen direkt erreichbar.
 Ein aktives Raumprofil nutzt die Personenerkennung von Apple Vision. Mit **Ohne Profil**
 gelten wieder das hier gewählte Modell und seine Maskeneinstellungen.
 
@@ -348,13 +430,21 @@ sind zunächst aber unbelegt. Daumen runter, zweimal Daumen runter, Faust und
 Zeigefinger hoch werden erkannt und angezeigt, haben derzeit jedoch keine passende
 Reaction. Die Einstellungsseite zeigt auch diese Slots ausdrücklich an.
 
-Starte die Kamera für die Live-Erkennung und die **Testen**-Buttons. Testbuttons
-spielen die zugeordnete Animation auch bei ausgeschalteter Gestenerkennung direkt
-im Kamera-Ausgang ab. Reactions erscheinen in der normalen Vorschau und in allen
-Video-Apps, die **BetterCam** als Kamera verwenden. Ein Ersatzhintergrund ist nicht
-erforderlich. Die vorhandene Vordergrundmaske hält den Regenbogen hinter der Person;
-die übrigen Animationen liegen vor dem Kamerabild. Original- und Maskenvorschau
-behalten ihren jeweiligen Vorschauzweck bei.
+**Im aktuellen Quellstand** kannst du oben unter **Gesten** die Kamera starten und
+den Effekt in der kleinen Vorschau prüfen. Bei verdecktem Kamerabild sind Tests gesperrt.
+
+- **Testen** spielt die zugeordnete Animation ausschließlich in dieser Vorschau ab,
+  auch bei ausgeschalteter Gestenerkennung. **In Version 0.1.0 erscheint der Test
+  direkt im Kamera-Ausgang.** Teste dort vor dem Anruf.
+- **Handgesten nur hier testen** lässt dich auch die Erkennung üben. Halte etwa
+  ein Peace-Zeichen, bis die Vorschau die Geste und die zugeordnete Reaction zeigt.
+  Nur der Effekt bleibt privat. Dein Kamerabild samt Handbewegung läuft in einer
+  verbundenen Video-App weiter. Der Testmodus endet beim Ausschalten oder Verlassen
+  der Gestenseite. Senke eine noch gehaltene Hand, bevor du live erneut auslöst.
+- **Gesten im Kamera-Ausgang aktivieren** zeigt außerhalb des Testmodus ausgelöste
+  Reactions in der normalen Vorschau und in Video-Apps, die **BetterCam** verwenden.
+  Ein Ersatzhintergrund ist optional. Die Personenmaske hält den Regenbogen hinter der
+  Person. Die übrigen Animationen liegen vor dem Kamerabild.
 
 Die Erkennung verwendet Apple Vision lokal und analysiert höchstens zwei Hände auf
 verkleinerten Bildern mit maximal zehn Analysen pro Sekunde. Es gibt nur einen
@@ -372,29 +462,36 @@ Unter **Bilderkennung → Modell** stehen
 und virtuelle Kamera und bleibt nach einem Neustart erhalten.
 
 Unter **Einstellungen → Bilderkennung → Aufnahme-Preset** lassen sich Modell,
-Maske und Zubehör-Erkennung gemeinsam wählen. Für ein Mikrofon am Arm mit
-dünnem Anschlusskabel empfiehlt sich **Mikrofon · Feine Kabel**.
+Maske und Zubehör-Erkennung gemeinsam wählen. Für ein Mikrofon am Arm vor dem
+Oberkörper empfiehlt sich **Person & Mikrofonaufbau**.
 
 | Aufnahme-Preset | Modell | Zubehörbreite | Geeignet für |
 | --- | --- | --- | --- |
 | Stuhl & Mikrofon · Schnell | Apple Vision | 512 Pixel | Bei niedriger Bildrate mit Stuhl und Mikrofon |
+| Person & Mikrofonaufbau | Apple Vision · Vordergrundobjekte | – | Person mit Mikrofon, Arm und Kabel als zusammenhängender Vordergrund, meist ohne Stuhl |
 | Mikrofon · Feine Kabel | Apple Vision | 1024 Pixel | Dünne Kabel, feine Streben und reflektierende Stecker |
 | Mikrofon · Ausgewogen | Apple Vision | 768 Pixel | Mikrofon und Arm, wenn die höchste Detailstufe die Bildrate zu stark senkt |
 | Videocall · Standard | Apple Vision | 512 Pixel | Breite Arme und geringeren Rechenaufwand |
-| Freistehendes Mikrofon | Apple Vision · Vordergrundobjekte | 1024 Pixel | Ein Mikrofon abseits der Person, mit zusätzlicher Personen- und Zubehörerkennung |
 
 **Stuhl & Mikrofon · Schnell** nutzt die ausgewogene Vision-Qualität und reduziert
 auch die Personenanalyse auf 512 Pixel Breite. Feine Haare und Kabel können dabei
-verloren gehen. Die anderen Presets verwenden die präzise Personenmaske bei bis
-zu 768 Pixeln Breite. Einzelne Einstellungen lassen sich anschließend anpassen.
+verloren gehen. **Videocall · Standard**, **Mikrofon · Ausgewogen** und
+**Mikrofon · Feine Kabel** verwenden die präzise Personenmaske bei bis zu
+768 Pixeln Breite und ergänzen das Zubehör separat. **Person & Mikrofonaufbau** verwendet die Vordergrundmaske bei
+1920 Pixeln Analysebreite ohne Ergänzungen und schneidet nur ihren weichen Rand enger.
+In einer 32 Sekunden langen Schreibtischaufnahme (961 Bilder, 1080p, Apple M5 Pro)
+brauchte diese Maske im Median 14 ms pro Bild. **Mikrofon · Feine Kabel** lag mit
+derselben Aufnahme bei 53 ms und ließ Löcher am Mikrofonstecker. Das ist eine einzelne
+Szene und keine Zusage für andere Räume. Einzelne Einstellungen lassen sich anschließend anpassen.
 Passt die Kombination zu keinem Preset, zeigt die App **Benutzerdefiniert**.
 Die Auswahl wird für den nächsten Start gespeichert.
 
 Für freistehende Gegenstände steht auch **Apple Vision · Vordergrundobjekte** direkt auf
 dem Mac zur Verfügung. Es übernimmt die auffälligen Objekte jedes Bildes. Dazu können
-auch Gegenstände im Zimmer gehören. Seine Vorgabe **Mikrofon, Arm & Kabel** ergänzt die
-Objektmaske mit der Personen- und Zubehörerkennung. Das kostet einen zweiten
-Vision-Durchlauf. **Nur stabilisieren** zeigt die zeitlich gestützte Objektmaske allein.
+auch Gegenstände im Zimmer gehören. Voreingestellt ist **Scharfe Objektkante**:
+Die Objektmaske bleibt unverändert, nur ihr weicher Rand wird enger. **Mikrofon, Arm & Kabel**
+ergänzt sie mit der Personen- und Zubehörerkennung, falls Teile fehlen. Das kostet einen
+zweiten Vision-Durchlauf und kann Stuhlreste zurückbringen. **Nur stabilisieren** zeigt die zeitlich gestützte Objektmaske allein.
 
 **U²-NetP** ist die
 empfohlene kleine Alternative für einen ersten Live-Versuch; **U²-Net** ist die größere
@@ -438,9 +535,14 @@ importiert werden. Die App enthält keine Modellgewichte; Katalogmodelle werden 
 
 Kompilierung und Prüfung laufen außerhalb des UI-Threads. BetterCam speichert eigene
 kompilierte Modellkopien unter `Application Support/BetterCam/Segmentation`; die
-ursprüngliche Datei muss danach nicht mehr verfügbar sein. Die Verarbeitung läuft
-lokal. Bei einem Fehler während der Modellanwendung erscheint die Fehlermeldung im
-Kamerafenster; es erfolgt kein stiller Wechsel zu Apple Vision.
+ursprüngliche Datei muss danach nicht mehr verfügbar sein. Verweise aus der
+kompilierten Kopie auf externe Dateien sind daher unzulässig. Vor dem Wechsel zu
+einer installierten Kopie prüft BetterCam die Dateien und führt eine Testvorhersage
+aus. Schlägt die Prüfung fehl, bleibt die bisherige Auswahl aktiv. Fehlt das ausgewählte
+Modell beim Start, zeigt BetterCam in den Einstellungen einen Hinweis und verwendet
+vorübergehend Apple Vision. Andere Modelle und ihre Einstellungen bleiben erhalten.
+Bei einem Fehler im laufenden Kamerabetrieb erscheint die Fehlermeldung im
+Kamerafenster. Das Modell wechselt dabei nicht.
 
 Bei Apple Vision lassen sich unter **Bilderkennung** Qualität (schnell, ausgewogen, präzise),
 Analysebreite (256 bis 3840 Pixel oder volle Ausgabeauflösung), unterstützte Vision-Version
@@ -456,6 +558,57 @@ mit der passenden inversen Transformation auf das Kamerabild zurückgeführt.
 Auch für U²-Net und importierte Modelle lässt sich die Vorgabe **Mikrofon, Arm & Kabel**
 wählen. Sie behält die weichen Modellkanten bei und ergänzt lokal Person und Zubehör.
 Bisherige Modellprofile bleiben gespeichert. Schutzmarkierungen gelten für alle Modelle.
+
+### Modelle mit einem Videoclip vergleichen
+
+1. Öffne **Einstellungen → Modelle → Modelle mit Videoclip vergleichen …** und
+   **Videoclip wählen …**. Nimm eine lokale Datei mit mindestens drei verschiedenen
+   Einzelbildern. Für den Vergleich eignet sich zum Beispiel eine Aufnahme, in der du
+   vor einem ruhigen Hintergrund den Kopf drehst und eine Hand am Mikrofon vorbeiführst.
+2. BetterCam prüft beide Vision-Verfahren und alle installierten Core-ML-Modelle mit
+   ihren gespeicherten Einstellungen. Jedes Verfahren sieht dieselben bis zu 24 Bilder
+   aus Anfang, Mitte und Ende des Clips, zugeschnitten auf 1280 × 720. Der Vergleich
+   läuft lokal ohne Kamerazugriff, Upload oder Modelldownload. BetterCam speichert
+   weder Clipkopien noch Masken.
+3. Wechsle zwischen den drei Beispielzeitpunkten. Vergleiche die weißen Flächen der
+   Masken mit dem Original. Bleibt das Kabel sichtbar? Ist der Zwischenraum am Arm frei?
+   Erst **Übernehmen** wechselt das aktive Modell nach erfolgreicher Prüfung.
+   **Abbrechen** beendet eine laufende Messung ohne Modellwechsel. Ändert sich
+   inzwischen die Zielbildrate, ein verwendetes Modell oder dessen Profil, fordert
+   BetterCam einen neuen Vergleich an.
+
+Die Empfehlung gilt für diesen Clip. Die **geschätzte Qualität** zählt zu 50 % und
+bewertet, wie eindeutig die Deckkraft ist und wie gut der Maskenrand zu Kontrastkanten
+passt. Auch ein sauber umrandeter Gegenstand kann das falsche Motiv sein. Weitere
+30 % entfallen auf die Stabilität in ruhigen Bildbereichen und 20 % auf den Durchsatz
+bis zur gewählten Zielbildrate. Nur aufeinanderfolgende brauchbare Masken fließen
+in die Messung des Flackerns ein. Vollständig schwarze oder weiße Masken senken auch
+die Punkte für Stabilität und Geschwindigkeit. Durchsatz und Latenz
+(Median) erfassen die Verarbeitung bis zur ausgelesenen Maske nach einem
+Aufwärmbild. Videodekodierung und Kameraausgabe sind ausgenommen.
+
+Fehlt die Empfehlung, versuche einen Clip mit gleichmäßiger Beleuchtung, sichtbarem
+Hintergrund und wenig Kamerabewegung. Ist nur ein Modell fehlerhaft, bleiben die
+anderen Ergebnisse sichtbar. Prüfe dann die betroffene Kopie.
+
+### Installierte Modelle verwalten
+
+Unter **Einstellungen → Modelle → Installierte Modelle** siehst du Status und
+Speicherbedarf der lokalen Kopien. **Aktualisieren** liest die Liste neu ein.
+**Prüfen** testet die Dateien und führt eine Vorhersage mit einem künstlichen Bild aus.
+Das aktive Modell bleibt dabei ausgewählt.
+
+Wechsle vor einer Reparatur oder dem Löschen eines aktiven Modells etwa zu Apple Vision.
+
+- **Reparieren …** funktioniert auch bei einer fehlenden Kopie. Wähle für ein
+  Katalogmodell **Erneut herunterladen** oder für einen Import **Modell erneut
+  auswählen …** und öffne die Originaldatei. BetterCam prüft den Ersatz vor dem
+  Austausch, bei Downloads zusätzlich Dateigröße und SHA-256-Prüfsumme. Kennung,
+  Modellprofil und Verweise in Szenen bleiben erhalten. Bei einem Fehler bleiben
+  vorhandene Kopien und die bisherige Auswahl unverändert.
+- **Löschen …** entfernt nach Bestätigung die lokale Kopie und ihre Modelleinstellungen.
+  Importierte Originale und andere Modellprofile bleiben erhalten. Speichere betroffene
+  Szenen mit einem anderen Modell neu.
 
 ### Masken einstellen
 
@@ -496,6 +649,79 @@ nun sauber freigestellt werden; dafür ist eine neue Live-Prüfung erforderlich.
 
 ## Vordergrund und Schutzbereiche
 
+### Szenen speichern und wechseln
+
+Im aktuellen Quellstand kannst du zum Beispiel eine Szene „Vortrag“ mit Studiohintergrund
+und markiertem Mikrofon und eine zweite Szene „Gespräch“ mit anderen Gesten einrichten.
+
+1. Stelle das gewünschte Bild ein. Klicke in der Seitenleiste auf **Als Szene speichern …**,
+   gib einen eindeutigen Namen mit bis zu 80 Zeichen ein und wähle **Aktuell speichern**.
+   Weitere Szenen legst du unter **Szenen verwalten …** an.
+2. Lade eine Szene über **Szene wechseln**, das Menü **Szenen** oder das Kamerasymbol in
+   der macOS-Menüleiste. Wenn BetterCam im Vordergrund ist, rufen **⌥⌘1** bis **⌥⌘9**
+   die ersten neun Szenen auf. Unter **Szenen verwalten …** änderst du die Reihenfolge
+   über **Nach oben** und **Nach unten** im Menü der jeweiligen Szene.
+3. Änderungen an der laufenden Kamera speichert BetterCam erst mit **Mit aktueller
+   Einstellung ersetzen …** in der Szene. Im selben Menü kannst du die Szene umbenennen
+   oder löschen. Bilder und Modelle bleiben beim Löschen einer Szene erhalten.
+
+Eine Szene merkt sich Kamera, Ausgabeauflösung und Bildrate, das gewählte Modell samt
+Einstellungen, Gesten samt Zuordnungen und Schutzmarkierungen. Nur bei eingeschalteter
+Hintergrundersetzung speichert sie die Kennung des Bilds in der Mediathek. Ohne Filter
+zeigt die Szene den realen Hintergrund. Automatische Privatsphäre und Energiesparen
+gelten für alle Szenen. Die Auswahl des Raumprofils bleibt an die jeweilige Kamera
+gebunden. Die Datei `BetterCam/Scenes.json` im Application-Support-Ordner
+der App enthält weder Bildkopien noch Modellgewichte.
+
+Bei gleicher Kamera und gleichem Format läuft die Aufnahme weiter. BetterCam verwirft
+während des Wechsels noch wartende Bilder der alten Szene. Ändert sich die Quelle oder
+das Format, startet die laufende Kamera neu. Startet die neue Kamera nicht, versucht
+BetterCam, die bisherige Sitzung mit ihren Einstellungen wiederherzustellen.
+Eine gestoppte Kamera bleibt gestoppt.
+Fehlt bei der Prüfung eine Kamera, ein Bild oder ein Modell, bleibt die bisherige
+Auswahl bestehen. Schließe die Kamera wieder an, repariere das Modell oder ersetze die
+Szene mit verfügbaren Einstellungen. Warte laufende Importe und Generierungen ab.
+
+### Automatische Privatsphäre
+
+Aktiviere unter **Einstellungen → Kamera** den Schalter **Bei Abwesenheit Bild verdecken**.
+Er ist anfangs aus. Unter **Abwesenheitsbild einblenden** wählst du die erste erkannte
+Abwesenheit oder eine Verzögerung von 1, 3 oder 5 Sekunden seit der letzten Erkennung.
+Voreingestellt sind 3 Sekunden. Während der Verzögerung bleibt das Kamerabild sichtbar.
+
+Bei aktivem Schutz startet die Kamera mit dem neutralen Bild **Kurz abwesend**.
+BetterCam prüft lokal mit Vision, ob ein Gesicht oder Oberkörper sichtbar ist.
+Nach zwei aufeinanderfolgenden Treffern wird das Kamerabild wieder sichtbar.
+Bei Abwesenheit, einem Erkennungsfehler oder einer Änderung der Wartezeit verdeckt
+BetterCam bis zur erneuten Bestätigung die Vorschau und den virtuellen
+Ausgang. Das gilt auch beim Markieren, in der Maskenvorschau und bei Gestentests.
+HyprAvatar erhält dann ein schwarzes Bild mit leerer Maske und keine neuen Gesichtsdaten.
+
+**Die Webcam bleibt aktiv.** Die Erkennung kann sich irren. Auch eine andere Person im
+Bild kann die Übertragung fortsetzen oder wieder auslösen. Wenn du die Webcam sicher
+pausieren willst, wähle **Kamera stoppen**. Den Status siehst du unter **Kamera** und
+über das Kamerasymbol in der Menüleiste.
+
+### Adaptiv Energie sparen
+
+Unter **Einstellungen → Kamera → Leistung** kannst du **Adaptiv Energie sparen**
+einschalten. Der Schalter ist anfangs aus. Bei anhaltend hoher Verarbeitungszeit,
+starker Erwärmung oder im macOS-Stromsparmodus senkt BetterCam vorübergehend die
+Analyserate und die Vision-Qualität. Unter **Aktuelle Stufe** siehst du, was gerade gilt.
+
+| Stufe | Neue Bilder pro Sekunde | Maximale Vision-Analysebreite |
+| --- | --- | --- |
+| Volle Qualität | Eingestellte Zielbildrate | Wie eingestellt |
+| Reduzierte Last | Bis zu 24 | 640 Pixel |
+| Sparbetrieb | Bis zu 15 | 384 Pixel |
+
+Niedrigere Vorgaben bleiben wirksam. Feine Konturen können an Detail verlieren.
+Sobald genug Leistung verfügbar ist, erhöht BetterCam die Qualität schrittweise.
+Die Temperatur- und Stromspargrenzen gelten auch während des Abwesenheitsbilds.
+Das Ausgabeformat und die gespeicherten Modellprofile bleiben unverändert. Die
+virtuelle Kamera kann Bilder wiederholen. Prüfe bei niedriger Bildrate die aktuelle
+Stufe und den macOS-Stromsparmodus.
+
 ### Raumprofile und bewegliches Zubehör
 
 Für einen Drehstuhl oder schwenkbaren Mikrofonarm nutzt BetterCam ein Bild des leeren
@@ -515,7 +741,9 @@ Licht gleicht BetterCam aus. Lege für jeden anderen Blickwinkel ein eigenes Pro
    verwirft BetterCam die Aufnahme.
 5. Vergleiche **Referenz** und **Livebild**. Wenn der Ausschnitt übereinstimmt, wähle
    **Profil speichern**. Die virtuelle Kamera erhält während des Lernens weiterhin das
-   gefilterte Bild.
+   gefilterte Bild. Bei aktiver automatischer Privatsphäre verdeckt das Abwesenheitsbild
+   die Ausgabe, sobald du den Raum verlässt. Die angeforderte Referenzaufnahme läuft
+   lokal weiter.
 
 Das Profil enthält eine verkleinerte Farbaufnahme des leeren Raums mit 512 × 288 Pixeln.
 Sie bleibt lokal auf dem Mac. BetterCam übermittelt sie auch bei der Bildgenerierung
@@ -576,7 +804,9 @@ genug vom leeren Hintergrund übereinstimmen. Drei eindeutige Treffer bestätige
 Auswahl. Kurz verdeckte Bereiche führen so nicht sofort zu einem Wechsel. Fehlt dauerhaft
 ein eindeutiger Treffer, bleibt die stabilisierte Personenmaske aktiv.
 
-### Automatische Erkennung ohne Raumprofil
+### Person und Zubehör erkennen
+
+Mit **Raumprofil → Ohne Profil** kannst du die Erkennung selbst konfigurieren.
 
 **Einstellungen → Bilderkennung → Zubehör → Person + Zubehör** ist bei Apple Vision der Standard. Die genaue Vision-Personenmaske
 bildet die Basis für die gezielte Zubehörerkennung. **Nur Person** verwendet
@@ -647,7 +877,8 @@ Originalbild mit dem Pinsel darübermalen. **Pinselgröße**, **Rückgängig** u
 die Markierungen bleiben aktiv. Die virtuelle Kamera erhält auch während des Markierens
 weiter das gefilterte Bild. Schutzbereiche sind feste Bildbereiche und folgen keinen
 Objekten: Darin bleibt das gesamte Original sichtbar, einschließlich Raumhintergrund.
-Nach einem Kameraschwenk die Markierungen korrigieren; ein Wechsel der Kamera löscht sie.
+Korrigiere die Markierungen nach einem Kameraschwenk. Ein manueller Kamerawechsel
+löscht sie. Beim Laden einer Szene gelten die dort gespeicherten Markierungen.
 
 Die Statuszeile zeigt das gewählte Ausgabeformat, die tatsächliche Eingangsauflösung
 und die gemessene Verarbeitungsbildrate getrennt an.
@@ -655,9 +886,9 @@ und die gemessene Verarbeitungsbildrate getrennt an.
 ### Auflösung und FPS
 
 Unter **Einstellungen → Ausgabe** stehen 1280 × 720, 1920 × 1080, 2560 × 1440 und
-3840 × 2160 sowie 15, 24, 25, 30 und 60 FPS zur Auswahl. Änderungen sind bei gestoppter
-Kamera möglich und bleiben gespeichert. Die App wählt ein passendes Hardwareformat;
-bei einer kleineren Kamera wird das Bild auf das gewählte Ausgabeformat skaliert.
+3840 × 2160 sowie 15, 24, 25, 30 und 60 FPS zur Auswahl. Stoppe die Kamera, um das
+Format hier direkt zu ändern. Die Auswahl bleibt gespeichert. Die App wählt ein passendes
+Hardwareformat. Bei geringerer Kameraauflösung skaliert sie das Bild auf das Ausgabeformat.
 Die tatsächlich erreichbare Bildrate hängt von Kamera, Modell und Mac ab. Die UI-Vorschau
 bleibt zur Entlastung auf höchstens 15 FPS begrenzt.
 
@@ -671,24 +902,39 @@ diesem Update erneut aktivieren, damit sie die zusätzlichen Formate bereitstell
 
 ```text
 AVCaptureDevice → AVCaptureVideoDataOutput
-  → FrameProcessor (Core Image, Vision-Vordergrundmaske + Schutzbereiche)
-  ├─ verarbeitete SwiftUI-Vorschau (bis zu 15 FPS)
-  └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream
-                                              → Video-Apps / Browser
+  └─ FrameAnalysisStage (Bildrate, optionale Anwesenheitsprüfung, Vision oder Core ML)
+     └─ FrameProcessor (Core Image, Masken, Schutzbereiche, Reactions oder Abwesenheitsbild)
+        ├─ Hauptvorschau und separate Gestenvorschau (bis zu 15 FPS)
+        ├─ FaceFeed (nur bei sichtbarem Bild) → Figur in HyprAvatar
+        ├─ StageFeed (H.264 über Unix-Socket) → HyprAvatar-Bühne
+        └─ CoreMediaIO Sink-Queue → Camera Extension → Source-Stream → Video-Apps / Browser
+
+HyprAvatar-Bühne → StageReceiver (H.264 über Unix-Socket) → StageCamera → dieselbe Sink-Queue
+
+Lokaler Videoclip → ModelComparisonRunner → Masken und Messwerte im Vergleichsfenster
 ```
 
-- **App/Camera:** Capture und Verarbeitung auf einer seriellen Queue, veraltete
-  Eingangsframes werden verworfen. Ausgabe in konfigurierbarem BGRA-Format bis 4K und 60 FPS,
+- **App/Camera:** Zwei serielle Queues überlappen die Analyse des nächsten Bilds mit
+  der Komposition des aktuellen Bilds. Es wartet höchstens ein analysiertes Bild auf die
+  Verarbeitung. Die Maske gehört immer zum selben Bild. Bei aktiver Hintergrundersetzung
+  werden Bilder ohne Maske verworfen. Wartet die Oberfläche, bleibt nur das neueste
+  Vorschau-Update erhalten. Ausgabe in konfigurierbarem BGRA-Format bis 4K und 60 FPS,
   mit IOSurface-Puffern und begrenztem Pool. Die Extension wird bei Bedarf alle
   zwei Sekunden erneut gesucht, sodass die Vorschau auch ohne Installation läuft.
+  `PersonPresence` prüft optional vor der Segmentierung auf Gesichter und Oberkörper.
+  Bei verdecktem Bild ersetzt `AwayPicture` das gesamte Motiv. Nur die Gestenvorschau
+  mischt Testeffekte ein. Der optionale `CaptureLoadGovernor` wertet die Laufzeit
+  von der Bildannahme bis zum Ende der Komposition, den thermischen Zustand und den
+  Stromsparmodus aus. Die Analyse und die Maskennachbearbeitung verwenden für jedes
+  Bild dieselbe Qualitätsstufe.
 - **CameraExtension:** stabiles Geräte-/Stream-UUID-Paar und Source-/Sink-Streams.
   Ein Producer gleichzeitig, auf die gültige Apple-Signatur von `de.bettercam.app`
   aus demselben Developer-Team wie die Erweiterung beschränkt. Die Prüfung nutzt
   den laufenden Prozess, weil CoreMediaIO die Client-Kennung auch als `unknown`
   liefern kann. Security.framework prüft die vom Kernel gehaltene Signatur ohne
   Dateizugriff auf das App-Bundle des Producers.
-  Die Extension
-  konsumiert auch ohne Zuschauer und sendet an alle Kamera-Clients. Ohne aktuelle
+  Die Extension liest wartende Bilder auch bei niedrigerer Ausgabebildrate direkt
+  nach. Bei Bildwiederholungen verwendet sie die bereits skalierte Ausgabe erneut. Ohne aktuelle
   Frames spätestens nach 500 ms Schwarz; beim regulären Stop wird das letzte Bild
   sofort verworfen. Die Kamera gibt keine eigenen Hardware-Captures in Auftrag.
 - **Shared:** Ausgabeformat, Seitenverhältnis, Vision-Segmentierung, Schutzmaske,
@@ -702,13 +948,35 @@ AVCaptureDevice → AVCaptureVideoDataOutput
   und explizite Schutzbereiche bleiben davon unabhängig.
   Weitere Filter werden vor dem Rendern in `FrameProcessor` ergänzt und gelten
   damit gleichzeitig für Vorschau und virtuelle Kamera.
+- **Shared/Scenes** enthält `CameraSceneStore` zum Prüfen und Speichern lokaler
+  Szenen. `CameraSceneModel` in der App validiert die Verweise auf Kamera, Mediathek
+  und Modell vor dem Wechsel.
+- **Shared/Segmentation** enthält auch den `ModelComparisonRunner`. Er verarbeitet
+  Videodateien getrennt vom Kamerastream mit eigenen Modellinstanzen und eigenem
+  Core-Image-Kontext.
+- **Shared/Stage:** Bild für die HyprAvatar-Bühne mit 1920 × 2160 Pixeln, oben die Farben,
+  unten die Maske. VideoToolbox komprimiert es mit niedriger Latenz. `StageListener` öffnet
+  `stage.sock` im App-Group-Ordner, `StageAuthorization` prüft den verbundenen Prozess. Eine bestehende
+  Verbindung zählt als Kamerabedarf. Ist ein Empfänger zu langsam, entfallen Bilder für ihn, ohne die
+  virtuelle Kamera aufzuhalten. Bei verdecktem Kamerabild sind beide Bildhälften schwarz.
+  Beim Wechsel zwischen Livebild und Abwesenheitsbild verwirft BetterCam ausstehende
+  Übertragungen und beginnt die nächste Bildfolge mit einem vollständigen Schlüsselbild.
+- **Bühne als Kamera:** Ist die Bühne als Kamera eingeschaltet und nutzt eine Video-App die virtuelle Kamera,
+  öffnet `StageReceiver` zusätzlich `output.sock`. HyprAvatar verbindet sich, erhält ein Byte mit der
+  gewünschten Bildrate und schickt H.264 im selben Paketformat wie `stage.sock`, nur in der Gegenrichtung.
+  `StageCamera` gibt immer nur das neueste Bild an die virtuelle Kamera weiter und überbrückt Lücken mit
+  `AwayPicture`. Weil die Erweiterung nur einen Producer annimmt, gibt `CaptureEngine` sie vor dem Wechsel frei.
+- **Shared/Face:** `FaceReader` misst mit Vision das größte Gesicht im Kamerabild, `FaceTracker` macht daraus ruhige
+  Werte relativ zur Haltung der ersten Sekunde, `FaceFeed` sendet sie über `face.sock`. Verbindung und Prüfung
+  des Empfängers teilt es sich mit `Shared/Stage`. Kommt ein Bild an, bevor das letzte gemessen ist, entfällt es.
+  Während das Abwesenheitsbild aktiv ist, erhält `FaceFeed` keine neuen Kamerabilder.
 
 1080p/30 ist das Ausgabeformat, keine garantierte Verarbeitungsleistung. Vision und
 Kamerahardware bestimmen die effektive Bildrate; die Extension wiederholt bei kurzen
 Lücken den letzten Frame. Die Vision-Analyse arbeitet auf einem verkleinerten Bild
 standardmäßig mit maximal 768 Pixeln Breite; Analysebreite und Ausgabeformat sind einstellbar. Segmentierung kann
 an Haaren, schnellen Bewegungen oder bei schlechtem Licht sichtbare Kanten erzeugen.
-Audio und Aufnahme sind nicht Teil dieses Bootstraps. Für die Aktivierung eines
+BetterCam zeichnet weder Video noch Ton auf. Für die Aktivierung eines
 Developer-ID-Builds der virtuellen Kamera ist der oben beschriebene Notarisierungsweg erforderlich.
 
 ## Prüfen
@@ -718,38 +986,64 @@ Developer-ID-Builds der virtuellen Kamera ist der oben beschriebene Notarisierun
 xcodebuild -project BetterCam.xcodeproj -scheme BetterCam \
   -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 
-# Tests für Bildverarbeitung, Profile, Mediathek, Codex-JSON-RPC und Prozesslebenszyklus:
+# Bildverarbeitung, Videovergleich, Modellverwaltung, Szenen, Mediathek und Codex
 swift test
 
-# Kamera-Controller, SwiftUI-Ausgabewahl und Mediathek ohne Kamera prüfen
+# Controller und SwiftUI-Bindings samt Raumprofilen, Mediathek, Szenenwechsel, Gestentest, Privatsphäre und Energiesparen
 python3 Tools/verify_camera_settings.py
+
+# Tests der Release-Skripte ohne Signiermaterial
+python3 -m unittest discover -s Tools/ci -p 'test_*.py'
+
+# Unsignierter Universal-Build und Prüfung des App-Pakets
+xcodebuild -project BetterCam.xcodeproj -scheme BetterCam -configuration Release \
+  -derivedDataPath build/ci -destination 'generic/platform=macOS' \
+  CODE_SIGNING_ALLOWED=NO ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO build
+bash Tools/ci/verify_bundle.sh build/ci/Build/Products/Release/BetterCam.app
+
+# Synthetische Messung der Maskenverarbeitung ohne Kamera und Modell-Download
+mkdir -p build
+swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library Shared/*.swift Shared/*/*.swift Tools/BenchmarkMasks.swift -o build/benchmark-masks
+build/benchmark-masks
 
 # Virtuellen Ausgang als separater Client prüfen (aktivierte Extension und laufende Kamera erforderlich):
 swiftc -swift-version 6 -parse-as-library Shared/CameraConfiguration.swift Shared/VideoBuffers.swift App/Camera/CMIOProperties.swift Tools/VerifyVirtualCamera.swift -o /tmp/verify-virtual-camera
 /tmp/verify-virtual-camera
 
 # Zubehörverarbeitung mit synthetischen 1080p-Bildern messen
-swiftc -O -whole-module-optimization -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/BenchmarkAccessories.swift -o /tmp/benchmark-accessories
+swiftc -O -whole-module-optimization -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/BenchmarkAccessories.swift -o /tmp/benchmark-accessories
 /tmp/benchmark-accessories
 
 # Vergleich aus einem lokalen Kamerabild (optional: Screenshot-Crop in Pixeln ab links oben):
-swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
+swiftc -O -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/InspectMask.swift -o /tmp/inspect-mask
 /tmp/inspect-mask /path/to/camera.png build/mask-evaluation
 # /tmp/inspect-mask /path/to/window.png build/mask-evaluation 336 136 681 383
 
 # Optionaler echter Netzwerk-/Modelltest (lädt beide Katalogmodelle, etwa 181 MB):
-swiftc -O -swift-version 6 Shared/*.swift Shared/Segmentation/*.swift Shared/Gestures/*.swift Shared/Reactions/*.swift Tools/VerifyModelCatalog.swift -o /tmp/verify-model-catalog
+swiftc -O -swift-version 6 Shared/*.swift Shared/*/*.swift Tools/VerifyModelCatalog.swift -o /tmp/verify-model-catalog
 /tmp/verify-model-catalog build/catalog-verification --all
 ```
 
-Der Benchmark misst nach zehn Aufwärmbildern den Median und das 95. Perzentil von
-60 Bildern pro Zubehör-Auflösung. Er umfasst das Auslesen der Bilddaten, die Suche
-nach Stuhl und bewegtem Mikrofon und die Ausgabe der fertigen Maske. Die Laufzeit
-von Vision und der virtuellen Kamera kommt im Live-Betrieb hinzu.
+Die automatischen Tests verwenden künstliche Bilder und Videoclips, temporäre
+Bibliotheken und simulierte Verbindungen. Sie brauchen keine Webcam, Codex-Anmeldung
+oder heruntergeladenen Modellgewichte. Der separate Client für die virtuelle Kamera
+und der optionale Netzwerk-/Modelltest haben eigene Voraussetzungen.
 
-Das Diagnosewerkzeug erzeugt `before.png`, `after.png` und `mask.png` lokal und
-schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository;
-der Ausgabeordner `build/` ist ignoriert. Die Profiltests prüfen unter anderem eine hohe Lehne, einen schrägen Mikrofonarm,
+Das Werkzeug `benchmark-masks` misst den Median und das 95. Perzentil in Millisekunden.
+Es prüft das Dekodieren einer Float32-Maske mit 320 × 320 Werten und die Zubehörerkennung
+für vier synthetische 1080p-Szenen mit 512, 768 und 1024 Pixeln Analysebreite. Die
+Zubehörmessung umfasst das Rendern und Auslesen der Maske. Kamera, Modellvorhersage
+und virtueller Ausgang sind ausgenommen. Für Vergleiche denselben Mac mit ähnlicher
+Systemlast verwenden.
+
+Das Werkzeug `benchmark-accessories` misst die Verarbeitung einer Szene mit Stuhl
+und bewegtem Mikrofon. Es wertet je Auflösung 60 Bilder nach zehn Aufwärmbildern aus.
+
+Das Diagnosewerkzeug `inspect-mask` erzeugt `before.png`, `after.png` und `mask.png` lokal und
+schaltet keine Kamera ein. Eigene Kamerabilder gehören nicht ins Git-Repository.
+Der Ausgabeordner `build/` ist ignoriert.
+
+Die Profiltests prüfen unter anderem eine hohe Lehne, einen schrägen Mikrofonarm,
 wechselnde Helligkeit, verdecktes oder entferntes Zubehör und getrennte Kameraauswahlen.
 Der Controller-Test prüft auch Fotoimport, Leerraumaufnahme, die bewegte Zubehörmaske
 und das Verwerfen verspäteter Ergebnisse abgebrochener Lernläufe. Die Tests decken unter anderem Stuhl,
@@ -760,16 +1054,42 @@ Mikrofonkanten und den Wechsel zwischen Personen- und Zubehörmaske. Eine Sequen
 prüft beide Schienen eines Mikrofonarms, den reflektierenden Stecker und ein dünnes
 schwarzes Kabel. Die Zwischenräume und der Hintergrund neben dem Kabel werden separat geprüft.
 
-Ein erfolgreicher Build und diese Tests ersetzen keinen Installationstest. Für den
-End-to-End-Test auf einem Mac: signieren und installieren, BetterCam beispielsweise
-in QuickTime auswählen, Quelle und Bildfilter prüfen, Stop/Start, USB-Abziehen und
-App-Beenden testen. Hauptfenster schließen und über das Kamerasymbol wieder öffnen.
-Bei geschlossenem Hauptfenster den virtuellen Stream öffnen und schließen und prüfen,
-ob die Webcam startet und wieder freigegeben wird. Kopfkontur, Mikrofon, Stuhl und
-Schutzbereiche bei Bewegung prüfen.
-Beim Markieren muss der virtuelle Ausgang weiter gefiltert bleiben. Nach spätestens
-500 ms ohne Producer muss Schwarz erscheinen;
-die eigene virtuelle Kamera darf nicht als Eingangsquelle angeboten werden.
+### Manuelle Prüfung auf dem Mac
+
+Signiere und installiere die App mit der passenden Kameraerweiterung. Öffne
+**BetterCam** zum Beispiel in QuickTime als zweite Ansicht des virtuellen Ausgangs.
+Verwende für Löschtests ausschließlich entbehrliche Testkopien.
+
+1. **Kamera und Ausgabe.** Prüfe Quelle, Start und Stopp, USB-Trennung und Beenden.
+   BetterCam darf sich selbst nicht als Eingangsquelle anbieten. Schließe das
+   Hauptfenster. Öffne und schließe den virtuellen Stream und prüfe, ob die Webcam
+   startet und wieder freigegeben wird. Öffne das Fenster über das Kamerasymbol.
+   Spätestens 500 ms ohne neue Bilder vom Producer muss der Ausgang schwarz sein.
+2. **Maske und Modellvergleich.** Prüfe Haare, Mikrofon und Stuhl in Bewegung.
+   Beim Markieren und in der Maskenvorschau muss der Ausgang gefiltert bleiben.
+   Vergleiche einen lokalen Testclip, brich ab und prüfe die bisherige Auswahl.
+   Wiederhole den Vergleich und kontrolliere alle drei Beispielbilder sowie den
+   Modellwechsel nach **Übernehmen**.
+3. **Modellverwaltung und Mediathek.** Prüfe eine Modellkopie und repariere sie nach
+   dem Wechsel zu Apple Vision. Kontrolliere das erhaltene Profil. Markiere einen
+   Hintergrund als Favoriten, suche ihn nach einem Neustart und öffne das exportierte
+   PNG. Prüfe, dass aktive Modelle und ausgewählte Bilder vor dem Löschen geschützt sind.
+4. **Szenen.** Wechsle zwischen zwei Hintergründen derselben Kamera über Menü und
+   Tastenkürzel. Prüfe Gesten und Markierungen, danach den Neustart bei geändertem
+   Ausgabeformat. Eine Szene mit abgesteckter Kamera muss ohne Wechsel abgewiesen werden.
+5. **Gesten.** Teste eine Reaction per Schaltfläche und eine Handgeste im Testmodus.
+   Nur die Gestenvorschau darf die Testeffekte zeigen. Verlasse die Seite mit
+   gehaltener Geste. Bei aktivierten Live-Gesten soll die Reaction im Ausgang erst
+   nach Loslassen und erneutem Auslösen erscheinen.
+6. **Abwesenheit.** Prüfe den verdeckten Start, die gewählte Wartezeit und die
+   Rückkehr mit und ohne Hintergrund. Prüfe beide Vorschauen und den virtuellen
+   Ausgang auch während des Markierens. Bei verbundenem HyprAvatar müssen die
+   Live-Figur verschwinden und neue Gesichtsbewegungen ausbleiben.
+   Schalte in einem Videogespräch **HyprAvatar-Bühne als Kamera** ein und schließe danach das Fenster von HyprAvatar.
+   Die Video-App muss erst die Bühne und dann das Abwesenheitsbild zeigen, nie dein Kamerabild.
+7. **Energiesparen.** Vergleiche bei gleichem Ausgabeformat die Verarbeitungsrate
+   und die Stufe mit und ohne macOS-Stromsparmodus. Kontrolliere nach Entlastung
+   die Rückkehr zur vollen Qualität und die unveränderten Modellvorgaben.
 
 Das Xcode-Projekt und generierte Plists/Entitlements werden mitgeliefert; `project.yml`
 ist die Quelle für Änderungen an Targets, Build-Einstellungen und Capabilities.

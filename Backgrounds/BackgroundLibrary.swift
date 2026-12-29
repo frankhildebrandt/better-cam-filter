@@ -23,6 +23,21 @@ struct GeneratedBackground: Codable, Identifiable, Equatable, Sendable {
         self.isGenerated = isGenerated
     }
 
+    /// The save dialog supplies the PNG extension. A profile name may contain path separators.
+    var exportName: String {
+        let separators = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/:"))
+        let clean = name.components(separatedBy: separators).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let stem = clean.lowercased().hasSuffix(".png") ? String(clean.dropLast(4)) : clean
+        let title = stem.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        var result = ""
+        for character in title {
+            guard result.utf8.count + character.utf8.count <= 240 else { break }
+            result.append(character)
+        }
+        return result.isEmpty ? "Hintergrund" : result
+    }
+
     /// Before folders were introduced only the ID, name and creation time were recorded.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -71,7 +86,11 @@ struct BackgroundLibrary: Codable, Equatable, Sendable {
     }
 
     mutating func edit(_ ids: Set<UUID>, _ change: (inout GeneratedBackground) -> Void) throws {
-        for index in images.indices where ids.contains(images[index].id) {
+        let indices = images.indices.filter { ids.contains(images[$0].id) }
+        guard indices.count == ids.count else {
+            throw BackgroundError.message("Ein ausgewähltes Bild ist nicht mehr in der Mediathek.")
+        }
+        for index in indices {
             var image = images[index]
             change(&image)
             image.name = image.name.trimmingCharacters(in: .whitespacesAndNewlines)

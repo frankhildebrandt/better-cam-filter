@@ -22,16 +22,19 @@ struct BackgroundControls: View {
                     Text(name).font(.caption).lineLimit(2).foregroundStyle(.secondary)
                 }
                 libraryPreviews
+                    .disabled(library.isLoadingImage)
                 HStack {
                     Button("Importieren …", systemImage: "plus") { choosingBackground = true }
-                        .disabled(library.isImporting)
+                        .disabled(library.isLoadingImage)
+                    if library.isLoadingImage { ProgressView().controlSize(.small) }
                     Spacer(minLength: 4)
                     Button("Mediathek …") { showingLibrary = true }
                 }
                 .controlSize(.small)
             }
             Button { showingGenerator = true } label: {
-                Label("Hintergrund erzeugen …", systemImage: "sparkles")
+                Label(backgrounds.hasUnsavedImage ? "Ungespeichertes Bild …" : "Hintergrund erzeugen …",
+                      systemImage: backgrounds.hasUnsavedImage ? "photo" : "sparkles")
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 3)
             }
@@ -40,6 +43,13 @@ struct BackgroundControls: View {
                     ProgressView().controlSize(.small)
                     Text(backgrounds.status).font(.caption).foregroundStyle(.secondary)
                 }
+            } else if backgrounds.hasUnsavedImage {
+                Label("Dein Bild ist noch nicht gespeichert. Beim Beenden geht es verloren.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+                Button("Erneut speichern") { backgrounds.retrySave() }
+            } else if let error = backgrounds.error {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange).textSelection(.enabled)
             }
             if let error = library.error {
                 Label(error, systemImage: "exclamationmark.triangle")
@@ -47,6 +57,7 @@ struct BackgroundControls: View {
             }
             Divider()
             keepMaskControls
+                .disabled(camera.privacy.coversCamera)
         }
     }
 
@@ -66,7 +77,6 @@ struct BackgroundControls: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [4])))
             }
             .buttonStyle(.plain)
-            .disabled(library.isImporting)
             .accessibilityLabel("Hintergrundbild importieren")
         } else {
             BackgroundQuickList(model: library, camera: camera) { showingLibrary = true }

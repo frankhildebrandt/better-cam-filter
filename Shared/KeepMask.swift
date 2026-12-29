@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-struct KeepStroke: Identifiable, Sendable {
-    let id = UUID()
+struct KeepStroke: Identifiable, Codable, Equatable, Sendable {
+    private(set) var id = UUID()
     /// Points use normalized preview coordinates with the origin at the top left.
     var points: [CGPoint]
     let radius: CGFloat

@@ -16,21 +16,23 @@ enum AccessoryMotionSupport {
         let unvisited: Int32 = -1, interior: Int32 = -2
         var source = [Int32](repeating: unvisited, count: evidence.count)
         let reach = max(2, width / 50)
-        for region in PixelComponents.regions(evidence, width: width, height: height) {
-            guard region.contains(where: { !confirmed[$0] }) else { continue }
+        let labels = evidence.map { UInt8($0 > 200 ? 1 : 0) }
+        PixelComponents.forEachRegion(labels, width: width, height: height) { region in
+            let pixels = region.runs.joined()
+            guard region.count >= 3, pixels.contains(where: { !confirmed[$0] }) else { return }
             var anchorCount = 0
-            for pixel in region where confirmed[pixel] && matches(colors, pixel, rgba, pixel, tolerance: 40) {
+            for pixel in pixels where confirmed[pixel] && matches(colors, pixel, rgba, pixel, tolerance: 40) {
                 source[pixel] = interior
                 anchorCount += 1
             }
-            guard anchorCount >= 2, anchorCount * 5 >= region.count * 2 else { continue }
+            guard anchorCount >= 2, anchorCount * 5 >= region.count * 2 else { return }
 
-            for pixel in region where source[pixel] == unvisited {
+            for pixel in pixels where source[pixel] == unvisited {
                 visitNeighborhood(of: pixel, width: width, height: height) { neighbor in
                     if source[neighbor] == interior { source[neighbor] = Int32(neighbor) }
                 }
             }
-            var frontier = region.filter { source[$0] >= 0 }
+            var frontier = pixels.filter { source[$0] >= 0 }
             var start = 0
             for _ in 0..<reach {
                 let end = frontier.count
@@ -77,12 +79,9 @@ enum AccessoryMotionSupport {
         let minimumSpan = max(6, width / 50)
         guard missing >= minimumSpan else { return }
         let radius = max(2, width / 85)
-        let strips = PixelComponents.compactMap(lost, width: width, height: height) { region -> PixelComponents.Region? in
+        PixelComponents.forEachRegion(lost, width: width, height: height) { region in
             guard region.length >= minimumSpan,
-                  region.count <= region.length * max(2, width / 100) else { return nil }
-            return region
-        }
-        for region in strips {
+                  region.count <= region.length * max(2, width / 100) else { return }
             let strip = region.pixels
             let samples = stride(from: 0, to: strip.count, by: max(1, (strip.count + 23) / 24)).map { strip[$0] }
             var bestScore = 0, bestDistance = Int.max, bestOffset = 0
@@ -101,7 +100,7 @@ enum AccessoryMotionSupport {
                     }
                 }
             }
-            guard bestScore * 4 >= samples.count * 3 else { continue }
+            guard bestScore * 4 >= samples.count * 3 else { return }
             for source in strip {
                 let target = source + bestOffset
                 if evidence[target] > 200 && !confirmed[target] && matches(colors, source, rgba, target, tolerance: 32) {

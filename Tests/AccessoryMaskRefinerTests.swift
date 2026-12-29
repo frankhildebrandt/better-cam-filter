@@ -29,6 +29,40 @@ struct AccessoryMaskRefinerTests {
         #expect(pixels(result, in: CGRect(x: 84, y: 100, width: 1, height: 1))[0] == 0)
     }
 
+    @Test func unboundedAndEmptyFramesPreserveTheOriginalMask() {
+        let refiner = AccessoryMaskRefiner(context: context)
+        let mask = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 32, height: 18))
+        #expect(refiner.refine(mask: mask, image: CIImage.empty()) === mask)
+        #expect(refiner.refine(mask: mask, image: CIImage(color: .white)) === mask)
+    }
+
+    @Test func onlyAccessoryDetectionSkipsColorReadbackInAnEmptyRoom() {
+        let bounds = CGRect(x: 0, y: 0, width: 32, height: 18)
+        let room = CIImage(color: .white).cropped(to: bounds)
+        let mask = CIImage(color: .black).cropped(to: bounds)
+        let calibration = AccessorySamples.render(context, image: room, mask: mask, width: 32)
+        let accessories = AccessorySamples.render(context, image: room, mask: mask, width: 32, requirePerson: true)
+        #expect(calibration.rgba.count == 32 * 18 * 4)
+        #expect(calibration.alpha == [UInt8](repeating: 0, count: 32 * 18))
+        #expect(accessories.rgba.isEmpty)
+    }
+
+    @Test func losingThePersonClearsTheRefinersHistoryBeforeTheNextFrame() {
+        let bounds = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let room = CIImage(color: .white).cropped(to: bounds)
+        let empty = CIImage(color: .black).cropped(to: bounds)
+        let person = room.cropped(to: CGRect(x: 140, y: 0, width: 40, height: 110)).composited(over: empty)
+        let image = empty.cropped(to: CGRect(x: 115, y: 0, width: 24, height: 60)).composited(over: room)
+        let refiner = AccessoryMaskRefiner(context: context)
+        let mic = CGRect(x: 126, y: 30, width: 1, height: 1)
+        for frame in 0..<4 {
+            _ = refiner.refine(mask: person, image: image, time: Double(frame) * 0.04)
+        }
+        #expect(pixels(refiner.refine(mask: person, image: image, time: 0.16), in: mic)[0] == 255)
+        #expect(refiner.refine(mask: empty, image: image, time: 0.20) === empty)
+        #expect(pixels(refiner.refine(mask: person, image: image, time: 0.24), in: mic)[0] == 0)
+    }
+
     @Test func stationaryMicRemainsOpaqueWhenVisionChangesItsSemanticOwnership() {
         let bounds = CGRect(x: 0, y: 0, width: 320, height: 180)
         let body = CGRect(x: 140, y: 0, width: 40, height: 110)

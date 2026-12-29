@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @ObservedObject var camera: CameraModel
     @ObservedObject var backgrounds: BackgroundModel
+    let scenes: CameraSceneModel
     @State private var choosingBackground = false
     @State private var showingGenerator = false
     @State private var showingLibrary = false
@@ -28,6 +29,7 @@ struct ContentView: View {
                         }
                         cameraControls
                         RoomProfileControls(camera: camera, rooms: camera.rooms)
+                        CameraSceneControls(model: scenes)
                         Divider()
                         BackgroundControls(camera: camera, backgrounds: backgrounds, library: backgrounds.library,
                                            choosingBackground: $choosingBackground, showingGenerator: $showingGenerator,
@@ -47,9 +49,13 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(camera.previewMask && camera.backgroundEnabled && !camera.isEditingKeepMask
+                        Text(camera.previewMask && camera.backgroundEnabled && !camera.isEditingKeepMask && !camera.privacy.coversCamera
                              ? "Vorschau der Maske" : "Dein Kamera-Ausgang").font(.title2.bold())
-                        Text("So wird dein Bild an andere Apps weitergegeben.")
+                        Text(camera.isRunning && camera.privacy.coversCamera ? camera.privacy.title :
+                            camera.rehearsingGestures ? "Gestentest läuft nur in den Einstellungen." :
+                            camera.isEditingKeepMask || (camera.previewMask && camera.backgroundEnabled)
+                            || camera.showsStage
+                            ? "Diese Ansicht ist nur in BetterCam sichtbar." : "So wird dein Bild an andere Apps weitergegeben.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -59,18 +65,24 @@ struct ContentView: View {
                 }
                 PreviewView(image: camera.preview, isRunning: camera.isRunning)
                     .overlay {
-                        if camera.isEditingKeepMask {
+                        if camera.isEditingKeepMask && !camera.privacy.coversCamera {
                             KeepMaskOverlay(camera: camera).clipShape(RoundedRectangle(cornerRadius: 16))
                         }
                     }
                 HStack {
                     Label(camera.outputConfiguration.summary, systemImage: "video")
                     Spacer()
+                    if camera.adaptivePowerSaving && camera.quality != .full {
+                        Label(camera.quality.title, systemImage: "leaf")
+                    }
                     Text(camera.isRunning ? "Aktuell \(camera.framesPerSecond) FPS · BetterCam" : "Ausgang: BetterCam")
                         .monospacedDigit()
                 }
                 .font(.caption).foregroundStyle(.secondary)
-                if camera.isEditingKeepMask {
+                if camera.isRunning && camera.privacy.coversCamera {
+                    Label("Die Kamera bleibt zur Erkennung deiner Rückkehr aktiv.", systemImage: "eye.slash")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if camera.isEditingKeepMask {
                     Label("Original zum Markieren · der Kamera-Ausgang bleibt gefiltert", systemImage: "paintbrush.pointed")
                         .font(.caption).foregroundStyle(.cyan)
                 } else if camera.previewMask && camera.backgroundEnabled {
@@ -79,7 +91,7 @@ struct ContentView: View {
                 } else if camera.isRunning {
                     Text("Kamera-Eingang: \(camera.inputResolution)").font(.caption).foregroundStyle(.secondary)
                 }
-                if let error = camera.error {
+                if let error = camera.error ?? camera.stageError {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.callout).foregroundStyle(.orange).textSelection(.enabled)
                 }
@@ -91,17 +103,16 @@ struct ContentView: View {
         }
         .fileImporter(isPresented: $choosingBackground, allowedContentTypes: [.image]) { result in
             switch result {
-            case .success(let url):
-                backgrounds.library.importImages([url], folderID: backgrounds.library.quickScope?.folderID,
-                                                activateWith: camera)
-            case .failure(let error): camera.reportError(error.localizedDescription)
+            case .success(let url): Task { await backgrounds.importBackground(url, camera: camera) }
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled { camera.reportError(error.localizedDescription) }
             }
         }
         .sheet(isPresented: $showingGenerator) {
-            BackgroundGeneratorView(model: backgrounds, camera: camera)
+            BackgroundGeneratorView(model: backgrounds, camera: camera, scenes: scenes)
         }
         .sheet(isPresented: $showingLibrary) {
-            BackgroundLibraryView(model: backgrounds.library, camera: camera,
+            BackgroundLibraryView(model: backgrounds.library, camera: camera, scenes: scenes,
                                   initialScope: backgrounds.library.quickScope ?? .all)
         }
         .onAppear { camera.previewAppeared(.mainWindow) }
@@ -128,17 +139,28 @@ struct ContentView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(camera.isBusy || camera.selectedCameraID.isEmpty)
+            StageToggle(camera: camera).toggleStyle(.switch).controlSize(.small)
         }
+    }
+
+    private var hasOutput: Bool { camera.outputConnected || camera.stageCameraConnected }
+
+    private var outputMessage: String {
+        if camera.showsStage {
+            return camera.stageCameraError ?? camera.stageCameraStatus
+                ?? "„BetterCam“ zeigt in Video-Apps die HyprAvatar-Bühne, nicht diese Vorschau."
+        }
+        return camera.outputConnected
+            ? "Verbunden. Wähle „BetterCam“ in deiner Video-App."
+            : "Für andere Apps die virtuelle Kamera unter Einstellungen → Ausgabe aktivieren."
     }
 
     private var outputStatus: some View {
         Label {
-            Text(camera.outputConnected
-                 ? "Verbunden. Wähle „BetterCam“ in deiner Video-App."
-                 : "Für andere Apps die virtuelle Kamera unter Einstellungen → Ausgabe aktivieren.")
+            Text(outputMessage)
         } icon: {
-            Image(systemName: camera.outputConnected ? "checkmark.circle.fill" : "info.circle")
-                .foregroundStyle(camera.outputConnected ? .green : .secondary)
+            Image(systemName: hasOutput ? "checkmark.circle.fill" : "info.circle")
+                .foregroundStyle(hasOutput ? .green : .secondary)
         }
         .font(.callout).padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))

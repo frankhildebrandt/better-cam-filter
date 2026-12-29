@@ -21,9 +21,12 @@ jobs:
       - run: brew install xcodegen
       - run: python3 -m unittest discover -s Tools/ci -p 'test_*.py'
       - run: swift test
-      - name: Test camera settings and SwiftUI bindings
+      - name: Test camera and background controllers with SwiftUI bindings
         run: python3 Tools/verify_camera_settings.py
-      - run: |
+      - name: Build and verify the universal app, camera extension and Codex service
+        run: |
           xcodegen generate
           xcodebuild -project BetterCam.xcodeproj -scheme BetterCam -configuration Release \
-            -derivedDataPath build/ci CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build/ci -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO build
+          bash Tools/ci/verify_bundle.sh build/ci/Build/Products/Release/BetterCam.app

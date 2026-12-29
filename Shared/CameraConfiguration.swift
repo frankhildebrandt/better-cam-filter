@@ -42,6 +42,7 @@ struct OutputConfiguration: Codable, Equatable, Sendable {
 enum CameraConfiguration {
     static let name = "BetterCam"
     static let extensionIdentifier = "de.bettercam.camera"
+    static let appGroup = "de.bettercam.camera"
     static let deviceID = UUID(uuidString: "9415D790-2322-4392-A9A8-9C675A7036B4")!
     static let sourceID = UUID(uuidString: "C0AB63F4-34A9-46CE-9FB7-ABCA30EC5DB0")!
     static let sinkID = UUID(uuidString: "F270A01C-A843-4832-B511-B5C6AE69A918")!

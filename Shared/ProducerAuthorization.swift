@@ -1,19 +1,20 @@
 import Foundation
 import Security
 
-/// Validates the running producer against the extension's own Apple signing team.
+/// Validates another running process, usually the producer, against this process's own Apple signing team.
 struct ProducerAuthorization {
     private let requirement: SecRequirement?
     let teamIdentifier: String?
 
-    init(teamIdentifier: String? = ProducerAuthorization.currentTeamIdentifier()) {
+    init(identifier: String = "de.bettercam.app",
+         teamIdentifier: String? = ProducerAuthorization.currentTeamIdentifier()) {
         self.teamIdentifier = teamIdentifier
         guard let teamIdentifier, teamIdentifier.utf8.count == 10,
               teamIdentifier.utf8.allSatisfy({ (65...90).contains($0) || (48...57).contains($0) }) else {
             requirement = nil
             return
         }
-        let expression = "identifier \"de.bettercam.app\" and anchor apple generic and certificate leaf[subject.OU] = \"\(teamIdentifier)\""
+        let expression = "identifier \"\(identifier)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(teamIdentifier)\""
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString(expression as CFString, [], &requirement) == errSecSuccess else {
             self.requirement = nil
@@ -28,17 +29,20 @@ struct ProducerAuthorization {
 
     func validationStatus(processID: pid_t) -> OSStatus {
         guard processID > 0 else { return errSecParam }
-        guard let requirement else { return errSecAuthFailed }
+        return validate([kSecGuestAttributePid as String: processID]).status
+    }
+
+    /// Look up the process and check its signature. The code is only present when it is valid.
+    func validate(_ process: [String: Any]) -> (status: OSStatus, code: SecCode?) {
+        guard let requirement else { return (errSecAuthFailed, nil) }
         var code: SecCode?
         // Kernel-backed code lookup avoids opening another process's executable from the CMIO sandbox.
-        let attributes: CFDictionary = [
-            kSecGuestAttributePid as String: processID,
-            kSecGuestAttributeDynamicCode as String: true
-        ] as CFDictionary
-        let status = SecCodeCopyGuestWithAttributes(nil, attributes, [], &code)
-        guard status == errSecSuccess else { return status }
-        guard let code else { return errSecAuthFailed }
-        return SecCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSStrictValidate), requirement)
+        let attributes = process.merging([kSecGuestAttributeDynamicCode as String: true]) { $1 }
+        let found = SecCodeCopyGuestWithAttributes(nil, attributes as CFDictionary, [], &code)
+        guard found == errSecSuccess else { return (found, nil) }
+        guard let code else { return (errSecAuthFailed, nil) }
+        let status = SecCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSStrictValidate), requirement)
+        return (status, status == errSecSuccess ? code : nil)
     }
 
     private static func currentTeamIdentifier() -> String? {

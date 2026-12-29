@@ -7,6 +7,79 @@ generated: true
 
 ## Vordergrund und Schutzbereiche
 
+### Szenen speichern und wechseln
+
+Im aktuellen Quellstand kannst du zum Beispiel eine Szene „Vortrag“ mit Studiohintergrund
+und markiertem Mikrofon und eine zweite Szene „Gespräch“ mit anderen Gesten einrichten.
+
+1. Stelle das gewünschte Bild ein. Klicke in der Seitenleiste auf **Als Szene speichern …**,
+   gib einen eindeutigen Namen mit bis zu 80 Zeichen ein und wähle **Aktuell speichern**.
+   Weitere Szenen legst du unter **Szenen verwalten …** an.
+2. Lade eine Szene über **Szene wechseln**, das Menü **Szenen** oder das Kamerasymbol in
+   der macOS-Menüleiste. Wenn BetterCam im Vordergrund ist, rufen **⌥⌘1** bis **⌥⌘9**
+   die ersten neun Szenen auf. Unter **Szenen verwalten …** änderst du die Reihenfolge
+   über **Nach oben** und **Nach unten** im Menü der jeweiligen Szene.
+3. Änderungen an der laufenden Kamera speichert BetterCam erst mit **Mit aktueller
+   Einstellung ersetzen …** in der Szene. Im selben Menü kannst du die Szene umbenennen
+   oder löschen. Bilder und Modelle bleiben beim Löschen einer Szene erhalten.
+
+Eine Szene merkt sich Kamera, Ausgabeauflösung und Bildrate, das gewählte Modell samt
+Einstellungen, Gesten samt Zuordnungen und Schutzmarkierungen. Nur bei eingeschalteter
+Hintergrundersetzung speichert sie die Kennung des Bilds in der Mediathek. Ohne Filter
+zeigt die Szene den realen Hintergrund. Automatische Privatsphäre und Energiesparen
+gelten für alle Szenen. Die Auswahl des Raumprofils bleibt an die jeweilige Kamera
+gebunden. Die Datei `BetterCam/Scenes.json` im Application-Support-Ordner
+der App enthält weder Bildkopien noch Modellgewichte.
+
+Bei gleicher Kamera und gleichem Format läuft die Aufnahme weiter. BetterCam verwirft
+während des Wechsels noch wartende Bilder der alten Szene. Ändert sich die Quelle oder
+das Format, startet die laufende Kamera neu. Startet die neue Kamera nicht, versucht
+BetterCam, die bisherige Sitzung mit ihren Einstellungen wiederherzustellen.
+Eine gestoppte Kamera bleibt gestoppt.
+Fehlt bei der Prüfung eine Kamera, ein Bild oder ein Modell, bleibt die bisherige
+Auswahl bestehen. Schließe die Kamera wieder an, repariere das Modell oder ersetze die
+Szene mit verfügbaren Einstellungen. Warte laufende Importe und Generierungen ab.
+
+### Automatische Privatsphäre
+
+Aktiviere unter **Einstellungen → Kamera** den Schalter **Bei Abwesenheit Bild verdecken**.
+Er ist anfangs aus. Unter **Abwesenheitsbild einblenden** wählst du die erste erkannte
+Abwesenheit oder eine Verzögerung von 1, 3 oder 5 Sekunden seit der letzten Erkennung.
+Voreingestellt sind 3 Sekunden. Während der Verzögerung bleibt das Kamerabild sichtbar.
+
+Bei aktivem Schutz startet die Kamera mit dem neutralen Bild **Kurz abwesend**.
+BetterCam prüft lokal mit Vision, ob ein Gesicht oder Oberkörper sichtbar ist.
+Nach zwei aufeinanderfolgenden Treffern wird das Kamerabild wieder sichtbar.
+Bei Abwesenheit, einem Erkennungsfehler oder einer Änderung der Wartezeit verdeckt
+BetterCam bis zur erneuten Bestätigung die Vorschau und den virtuellen
+Ausgang. Das gilt auch beim Markieren, in der Maskenvorschau und bei Gestentests.
+HyprAvatar erhält dann ein schwarzes Bild mit leerer Maske und keine neuen Gesichtsdaten.
+
+**Die Webcam bleibt aktiv.** Die Erkennung kann sich irren. Auch eine andere Person im
+Bild kann die Übertragung fortsetzen oder wieder auslösen. Wenn du die Webcam sicher
+pausieren willst, wähle **Kamera stoppen**. Den Status siehst du unter **Kamera** und
+über das Kamerasymbol in der Menüleiste.
+
+### Adaptiv Energie sparen
+
+Unter **Einstellungen → Kamera → Leistung** kannst du **Adaptiv Energie sparen**
+einschalten. Der Schalter ist anfangs aus. Bei anhaltend hoher Verarbeitungszeit,
+starker Erwärmung oder im macOS-Stromsparmodus senkt BetterCam vorübergehend die
+Analyserate und die Vision-Qualität. Unter **Aktuelle Stufe** siehst du, was gerade gilt.
+
+| Stufe | Neue Bilder pro Sekunde | Maximale Vision-Analysebreite |
+| --- | --- | --- |
+| Volle Qualität | Eingestellte Zielbildrate | Wie eingestellt |
+| Reduzierte Last | Bis zu 24 | 640 Pixel |
+| Sparbetrieb | Bis zu 15 | 384 Pixel |
+
+Niedrigere Vorgaben bleiben wirksam. Feine Konturen können an Detail verlieren.
+Sobald genug Leistung verfügbar ist, erhöht BetterCam die Qualität schrittweise.
+Die Temperatur- und Stromspargrenzen gelten auch während des Abwesenheitsbilds.
+Das Ausgabeformat und die gespeicherten Modellprofile bleiben unverändert. Die
+virtuelle Kamera kann Bilder wiederholen. Prüfe bei niedriger Bildrate die aktuelle
+Stufe und den macOS-Stromsparmodus.
+
 ### Raumprofile und bewegliches Zubehör
 
 Für einen Drehstuhl oder schwenkbaren Mikrofonarm nutzt BetterCam ein Bild des leeren
@@ -26,7 +99,9 @@ Licht gleicht BetterCam aus. Lege für jeden anderen Blickwinkel ein eigenes Pro
    verwirft BetterCam die Aufnahme.
 5. Vergleiche **Referenz** und **Livebild**. Wenn der Ausschnitt übereinstimmt, wähle
    **Profil speichern**. Die virtuelle Kamera erhält während des Lernens weiterhin das
-   gefilterte Bild.
+   gefilterte Bild. Bei aktiver automatischer Privatsphäre verdeckt das Abwesenheitsbild
+   die Ausgabe, sobald du den Raum verlässt. Die angeforderte Referenzaufnahme läuft
+   lokal weiter.
 
 Das Profil enthält eine verkleinerte Farbaufnahme des leeren Raums mit 512 × 288 Pixeln.
 Sie bleibt lokal auf dem Mac. BetterCam übermittelt sie auch bei der Bildgenerierung
@@ -87,7 +162,9 @@ genug vom leeren Hintergrund übereinstimmen. Drei eindeutige Treffer bestätige
 Auswahl. Kurz verdeckte Bereiche führen so nicht sofort zu einem Wechsel. Fehlt dauerhaft
 ein eindeutiger Treffer, bleibt die stabilisierte Personenmaske aktiv.
 
-### Automatische Erkennung ohne Raumprofil
+### Person und Zubehör erkennen
+
+Mit **Raumprofil → Ohne Profil** kannst du die Erkennung selbst konfigurieren.
 
 **Einstellungen → Bilderkennung → Zubehör → Person + Zubehör** ist bei Apple Vision der Standard. Die genaue Vision-Personenmaske
 bildet die Basis für die gezielte Zubehörerkennung. **Nur Person** verwendet
@@ -158,7 +235,8 @@ Originalbild mit dem Pinsel darübermalen. **Pinselgröße**, **Rückgängig** u
 die Markierungen bleiben aktiv. Die virtuelle Kamera erhält auch während des Markierens
 weiter das gefilterte Bild. Schutzbereiche sind feste Bildbereiche und folgen keinen
 Objekten: Darin bleibt das gesamte Original sichtbar, einschließlich Raumhintergrund.
-Nach einem Kameraschwenk die Markierungen korrigieren; ein Wechsel der Kamera löscht sie.
+Korrigiere die Markierungen nach einem Kameraschwenk. Ein manueller Kamerawechsel
+löscht sie. Beim Laden einer Szene gelten die dort gespeicherten Markierungen.
 
 Die Statuszeile zeigt das gewählte Ausgabeformat, die tatsächliche Eingangsauflösung
 und die gemessene Verarbeitungsbildrate getrennt an.
@@ -166,9 +244,9 @@ und die gemessene Verarbeitungsbildrate getrennt an.
 ### Auflösung und FPS
 
 Unter **Einstellungen → Ausgabe** stehen 1280 × 720, 1920 × 1080, 2560 × 1440 und
-3840 × 2160 sowie 15, 24, 25, 30 und 60 FPS zur Auswahl. Änderungen sind bei gestoppter
-Kamera möglich und bleiben gespeichert. Die App wählt ein passendes Hardwareformat;
-bei einer kleineren Kamera wird das Bild auf das gewählte Ausgabeformat skaliert.
+3840 × 2160 sowie 15, 24, 25, 30 und 60 FPS zur Auswahl. Stoppe die Kamera, um das
+Format hier direkt zu ändern. Die Auswahl bleibt gespeichert. Die App wählt ein passendes
+Hardwareformat. Bei geringerer Kameraauflösung skaliert sie das Bild auf das Ausgabeformat.
 Die tatsächlich erreichbare Bildrate hängt von Kamera, Modell und Mac ab. Die UI-Vorschau
 bleibt zur Entlastung auf höchstens 15 FPS begrenzt.
 

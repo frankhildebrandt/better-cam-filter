@@ -2,8 +2,10 @@ import SwiftUI
 
 struct BackgroundLibraryTile: View {
     let entry: GeneratedBackground
-    let url: URL
-    let isActive: Bool
+    let model: BackgroundLibraryModel
+    let cameraStatus: String?
+    let bytes: Int64?
+    let missing: Bool
     @Binding var selection: Set<UUID>
     let toggleFavorite: () -> Void
     @State private var hovered = false
@@ -16,10 +18,10 @@ struct BackgroundLibraryTile: View {
                 if NSEvent.modifierFlags.contains(.command) { toggleSelection() }
                 else { selection = [entry.id] }
             } label: {
-                BackgroundThumbnail(url: url, height: 142)
+                BackgroundThumbnail(model: model, entry: entry, height: 142)
                     .overlay(alignment: .bottomTrailing) {
-                        if isActive {
-                            Label("Aktiv", systemImage: "checkmark.circle.fill")
+                        if let cameraStatus {
+                            Label(cameraStatus, systemImage: "checkmark.circle.fill")
                                 .font(.caption.bold()).padding(6)
                                 .background(.regularMaterial, in: Capsule()).padding(6)
                         }
@@ -27,7 +29,7 @@ struct BackgroundLibraryTile: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(entry.name)
-            .accessibilityValue(isActive ? "Aktiver Hintergrund" : "")
+            .accessibilityValue(cameraStatus ?? "")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .overlay(alignment: .topLeading) {
                 if selected || hovered || selection.count > 1 {
@@ -54,6 +56,12 @@ struct BackgroundLibraryTile: View {
                     Text(entry.createdAt, format: .dateTime.day().month().year())
                 } else {
                     Text(entry.tags.map { "#\($0)" }.joined(separator: "  ")).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if let bytes {
+                    Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)).fixedSize()
+                } else if missing {
+                    Text("Fehlt").foregroundStyle(.orange).fixedSize()
                 }
             }.font(.caption).foregroundStyle(.secondary)
         }

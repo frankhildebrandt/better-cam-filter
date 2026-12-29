@@ -18,7 +18,9 @@ final class BackgroundLibraryModel: ObservableObject {
     private let store: BackgroundLibraryStore
     private static let scopeKey = "backgroundQuickScope"
     private let defaults: UserDefaults
-    private var selection: Task<Void, Never>?
+    @Published private var selection: Task<Void, Never>?
+    var isLoadingImage: Bool { isImporting || selection != nil }
+    var onTrash: ((Set<UUID>) -> Void)?
 
     init(directory: URL = BackgroundProfileStore.applicationStore.directory, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -36,46 +38,74 @@ final class BackgroundLibraryModel: ObservableObject {
         quickAccess = valid.map { BackgroundFilter(scope: $0).results(in: contents) } ?? contents.quickAccess
     }
 
+    func reload() throws {
+        contents = try store.load()
+        error = nil
+    }
+
     func imageURL(_ entry: GeneratedBackground) -> URL { store.imageURL(entry) }
 
-    /// A library import never changes the live camera. The main window activates a single import.
+    func validatedImageURL(_ entry: GeneratedBackground) throws -> URL {
+        guard contents.images.contains(where: { $0.id == entry.id && $0.isTrashed == entry.isTrashed }) else {
+            throw BackgroundError.message("Dieses Bild ist nicht mehr in der Mediathek.")
+        }
+        return try store.validatedImageURL(entry)
+    }
+
+    func libraryFileSizes() async throws -> [UUID: Int64] {
+        try await BackgroundImages.shared.fileSizes(for: contents.images, in: store)
+    }
+
+    func exportPNG(_ entry: GeneratedBackground) async throws -> Data {
+        try await BackgroundImages.shared.exportPNG(entry, from: store)
+    }
+
+    /// The browser only imports. The main window also activates a single selection.
     func importImages(_ urls: [URL], folderID: UUID? = nil, activateWith camera: CameraModel? = nil) {
-        guard !isImporting else { return }
+        Task { await importBatch(urls, folderID: folderID, activateWith: camera) }
+    }
+
+    func importBatch(_ urls: [URL], folderID: UUID?, activateWith camera: CameraModel?) async {
+        guard !isLoadingImage else { return }
+        let revision = camera?.backgroundRevision
         isImporting = true
         error = nil
-        Task {
-            defer { isImporting = false }
-            var failures: [String] = []
-            for url in urls {
-                do {
-                    let decoded = try await BackgroundImage.read(url)
-                    try add(decoded, name: url.deletingPathExtension().lastPathComponent, folderID: folderID,
-                            activateWith: urls.count == 1 ? camera : nil)
-                } catch { failures.append("„\(url.lastPathComponent)“: \(error.localizedDescription)") }
+        defer { isImporting = false }
+        var failures: [String] = []
+        for url in urls {
+            do {
+                let image = try await BackgroundImages.shared.prepare(url)
+                let activate = urls.count == 1 && selection == nil && revision == camera?.backgroundRevision
+                try add(image, name: url.deletingPathExtension().lastPathComponent, folderID: folderID,
+                        activateWith: activate ? camera : nil)
+            } catch {
+                if Task.isCancelled { return }
+                failures.append("„\(url.lastPathComponent)“: \(error.localizedDescription)")
             }
-            if let first = failures.first {
-                error = failures.count == 1 ? first : "\(failures.count) Bilder konnten nicht importiert werden. \(first)"
-            }
+        }
+        if let first = failures.first {
+            error = failures.count == 1 ? first : "\(failures.count) Bilder konnten nicht importiert werden. \(first)"
         }
     }
 
-    func add(_ image: BackgroundImage, name: String, folderID: UUID? = nil, generated: Bool = false,
+    func add(_ image: BackgroundImages.Prepared, name: String, folderID: UUID? = nil, generated: Bool = false,
              activateWith camera: CameraModel?) throws {
+        try Task.checkCancellation()
         contents = try store.save(image.png, name: name, folderID: folderID, isGenerated: generated)
         error = nil
-        if let camera {
-            selection?.cancel()
-            camera.applyBackground(image.image, name: name, libraryID: contents.images.first?.id)
-        }
+        camera?.applyBackground(image.image, name: name, libraryID: contents.images.first?.id)
     }
 
     func select(_ entry: GeneratedBackground, camera: CameraModel) {
         selection?.cancel()
+        let revision = camera.backgroundRevision
         selection = Task {
+            defer { if !Task.isCancelled { selection = nil } }
             do {
-                let image = try await BackgroundImage.load(imageURL(entry))
-                guard !Task.isCancelled, let current = contents.images.first(where: { $0.id == entry.id }),
-                      !current.isTrashed else { return }
+                guard !entry.isTrashed else { throw BackgroundError.message("Das Bild liegt im Papierkorb.") }
+                let image = try await BackgroundImages.shared.readPNG(validatedImageURL(entry))
+                guard !Task.isCancelled, revision == camera.backgroundRevision,
+                      let current = contents.images.first(where: { $0.id == entry.id }), !current.isTrashed else { return }
                 camera.applyBackground(image, name: current.name, libraryID: current.id)
                 error = nil
             } catch {
@@ -97,16 +127,19 @@ final class BackgroundLibraryModel: ObservableObject {
     func edit(_ ids: Set<UUID>, camera: CameraModel, change: (inout GeneratedBackground) -> Void) -> Bool {
         let success = update { library in
             try library.edit(ids, change)
-            if camera.backgroundEnabled, let id = camera.backgroundLibraryID,
+            if let id = camera.backgroundLibraryID,
                library.images.contains(where: { $0.id == id && $0.isTrashed }) {
-                throw BackgroundError.message("Wähle zuerst einen anderen Hintergrund oder schalte den Filter aus.")
+                throw BackgroundError.message("Das ausgewählte Bild ist geschützt. Wähle zuerst einen anderen Hintergrund.")
             }
         }
-        if success, let id = camera.backgroundLibraryID, ids.contains(id) {
+        guard success else { return false }
+        let trashed = contents.images.filter { ids.contains($0.id) && $0.isTrashed }
+        if !trashed.isEmpty { onTrash?(Set(trashed.map(\.id))) }
+        if let id = camera.backgroundLibraryID, ids.contains(id) {
             let entry = contents.images.first { $0.id == id && !$0.isTrashed }
             camera.updateBackgroundName(entry?.name)
         }
-        return success
+        return true
     }
 
     func purge(_ ids: Set<UUID>) {
@@ -117,5 +150,17 @@ final class BackgroundLibraryModel: ObservableObject {
             if let current = try? store.load() { contents = current }
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// Share the image worker so file inspection and PNG validation stay off the UI thread.
+private extension BackgroundImages {
+    func fileSizes(for entries: [GeneratedBackground], in store: BackgroundLibraryStore) throws -> [UUID: Int64] {
+        try store.fileSizes(for: entries)
+    }
+
+    func exportPNG(_ entry: GeneratedBackground, from store: BackgroundLibraryStore) throws -> Data {
+        try Task.checkCancellation()
+        return try store.exportPNG(entry)
     }
 }

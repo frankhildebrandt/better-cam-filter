@@ -120,6 +120,9 @@ struct CustomMaskControls: View {
             ("balanced", "Ausgewogen", .balanced), ("detailed", "Mehr Vordergrund", .detailed),
             ("clean", "Saubere Kanten", .cleanEdges), ("original", "Unverändert", .original)
         ]
+        if settings.configuration.provider == .appleObjects {
+            values.insert(("cutout", "Scharfe Objektkante", .objectCutout), at: 0)
+        }
         if settings.configuration.provider != .apple {
             values.insert(("mic", "Mikrofon, Arm & Kabel", .microphoneSetup), at: 0)
         }

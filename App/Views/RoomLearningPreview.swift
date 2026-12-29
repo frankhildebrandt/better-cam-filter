@@ -61,6 +61,9 @@ struct RoomLearningPreview: View {
             if let image = reviewing ? cachedImage : camera.roomPreview {
                 Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
                     .accessibilityLabel(reviewing ? "Referenzbild" : "Lokales Originalbild")
+            } else if ready && camera.privacy.coversCamera {
+                Label("Livebild durch automatische Privatsphäre verdeckt", systemImage: "eye.slash")
+                    .foregroundStyle(.white)
             } else if ready || learning {
                 ProgressView().controlSize(.small)
             } else {

@@ -1,5 +1,6 @@
 import Combine
 import CoreImage
+import CoreMedia
 import Foundation
 import SwiftUI
 
@@ -8,6 +9,16 @@ import SwiftUI
 enum VerifyCameraSettings {
     @MainActor
     static func main() async throws {
+        try await VerifyBackgroundSettings.run()
+        try await VerifyCameraScenes.run()
+        try await VerifyCapturePolicies.run()
+        try await VerifyModelManagement.run()
+        try await verifyStoredModelSelection()
+        print("A stored Core ML model activates after validation. A damaged copy preserves the current selection.")
+        try verifyIndependentStageFeeds()
+        print("HyprAvatar feeds remain independent when a socket is unavailable.")
+        try await VerifyStageCamera.run()
+        print("The stage replaces the webcam for video apps, and the webcam comes back with its source.")
         let defaults = UserDefaults.standard
         let previous = defaults.data(forKey: "outputConfiguration")
         defer {
@@ -52,8 +63,98 @@ enum VerifyCameraSettings {
         print("Empty room capture, reference import, moving accessories and automatic view selection passed.")
         verifyPreviewRendering()
         print("Preview rendering passed for headless output, individual previews and shared previews.")
+        verifyAnalysisCadence()
+        print("Analysis obeys the selected frame rate after a capture stall.")
+        try verifyGesturePreviewOnStartup()
+        print("Manual reactions survive delayed and initial frames, and reset on input size changes.")
         try verifyUnsegmentedFramesNeverExposeTheRoom()
-        print("Background replacement drops frames that arrive before their segmentation.")
+        print("Background replacement drops unsegmented frames and stage masks stay out of the color preview.")
+    }
+
+    @MainActor
+    private static func verifyStoredModelSelection() async throws {
+        let fixture = try CustomModelFixture.make()
+        defer { fixture.remove() }
+        let store = try SegmentationModelStore(root: fixture.directory.appendingPathComponent("Library"))
+        let active = try store.importModel(from: fixture.compiled, displayName: "Test")
+        let settings = SegmentationSettingsModel(store: store)
+        let model = settings.installedModels[0]
+        settings.select(.apple)
+        let previous = settings.configuration
+        precondition(previous.provider == .apple)
+        settings.select(model)
+        precondition(settings.isBusy && settings.configuration == previous)
+        for await checking in settings.$isImporting.values where !checking { break }
+        precondition(settings.configuration == active && settings.error == nil)
+
+        settings.select(.apple)
+        try FileManager.default.removeItem(at: model.modelURL)
+        try FileManager.default.createDirectory(at: model.modelURL, withIntermediateDirectories: false)
+        settings.select(model)
+        for await checking in settings.$isImporting.values where !checking { break }
+        let persisted = try store.load()
+        precondition(!settings.isBusy && settings.error != nil)
+        precondition(settings.configuration == previous && persisted == previous)
+    }
+
+    @MainActor
+    private static func verifyIndependentStageFeeds() throws {
+        let directory = URL(filePath: "/private/tmp/bettercam-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                 attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let taken = directory.appendingPathComponent("taken")
+        let available = directory.appendingPathComponent("available")
+        let original = Data("in use".utf8)
+        try original.write(to: taken)
+        for picturesBlocked in [true, false] {
+            let camera = CameraModel()
+            camera.startStage(pictures: picturesBlocked ? taken : available, movements: picturesBlocked ? available : taken)
+            precondition(camera.stageError?.contains(picturesBlocked ? "Bühne" : "Gesichtstracking") == true)
+            precondition(FileManager.default.fileExists(atPath: available.path))
+            camera.shutdown()
+            precondition(!FileManager.default.fileExists(atPath: available.path))
+            let remaining = try Data(contentsOf: taken)
+            precondition(remaining == original)
+        }
+    }
+
+    private static func verifyGesturePreviewOnStartup() throws {
+        let processor = FrameProcessor()
+        processor.outputConfiguration = OutputConfiguration(resolution: .hd720)
+        let color = CIImage(color: .black).cropped(to: processor.outputConfiguration.bounds)
+        let first = try VideoBuffers.makePixelBuffer(from: VideoBuffers.makePool(width: 320, height: 180))
+        let other = try VideoBuffers.makePixelBuffer(from: VideoBuffers.makePool(width: 640, height: 360))
+        func check(_ input: CVPixelBuffer, at tenths: Int64, playing: Bool) throws {
+            let frame = AnalyzedFrame(input: input, time: CMTime(value: tenths, timescale: 10),
+                                      foreground: color, segmentation: nil)
+            let output = try processor.process(frame)
+            // Only the rainbow requests a mask. No actual hand analysis or camera is needed.
+            precondition(output != nil && processor.reactionsNeedMask == playing)
+        }
+
+        processor.previewReaction(.rainbowYay, for: .doubleOpenPalm, at: 1)
+        try check(first, at: 9, playing: false)
+        try check(first, at: 12, playing: true)
+        try check(other, at: 13, playing: false)
+        processor.resetGestures()
+        processor.previewReaction(.rainbowYay, for: .doubleOpenPalm, at: 2)
+        try check(first, at: 22, playing: true)
+        try check(first, at: 50, playing: false)
+    }
+
+    private static func verifyAnalysisCadence() {
+        let analysis = FrameAnalysisStage()
+        for rate in OutputConfiguration.frameRates {
+            analysis.outputConfiguration = OutputConfiguration(frameRate: rate)
+            let interval = 1.0 / Double(rate)
+            precondition(analysis.admit(at: 1))
+            precondition(!analysis.admit(at: 1 + interval / 2))
+            precondition(analysis.admit(at: 1 + interval))
+            precondition(analysis.admit(at: 10))
+            precondition(!analysis.admit(at: 10 + interval / 2))
+            precondition(analysis.admit(at: 10 + interval))
+        }
     }
 
     @MainActor
@@ -106,7 +207,7 @@ enum VerifyCameraSettings {
         let context = CIContext()
         let frame = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
         let png = context.pngRepresentation(of: frame, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())!
-        let image = BackgroundImage(image: context.createCGImage(frame, from: frame.extent)!, png: png)
+        let image = BackgroundImages.Prepared(image: context.createCGImage(frame, from: frame.extent)!, png: png)
         try model.add(image, name: "Studio", activateWith: camera)
         let id = model.contents.images[0].id
         try model.add(image, name: "See", generated: true, activateWith: nil)
@@ -116,6 +217,9 @@ enum VerifyCameraSettings {
         precondition(!model.edit([id], camera: camera) { $0.isTrashed = true })
         precondition(camera.backgroundEnabled && camera.backgroundLibraryID == id)
         camera.backgroundEnabled = false
+        precondition(!model.edit([id], camera: camera) { $0.isTrashed = true })
+        precondition(camera.backgroundLibraryID == id)
+        camera.applyBackground(image.image, name: "Extern")
         precondition(model.edit([id], camera: camera) { $0.isTrashed = true })
         precondition(camera.backgroundLibraryID == nil && model.quickAccess.count == 1)
     }
@@ -132,12 +236,17 @@ enum VerifyCameraSettings {
         }
         let processor = FrameProcessor()
         processor.outputConfiguration = configuration
-        let withoutBackground = try processor.process(frame(nil), keepPreviewMask: false)
+        let withoutBackground = try processor.process(frame(nil))
         processor.background = CIImage(color: .blue).cropped(to: configuration.bounds)
-        let unsegmented = try processor.process(frame(nil), keepPreviewMask: false)
-        let segmented = try processor.process(frame(.success(SegmentationAnalysis(primary: mask, supportingPerson: nil, rawPerson: mask))),
-                                              keepPreviewMask: false)
+        let unsegmented = try processor.process(frame(nil))
+        let analyzed = frame(.success(SegmentationAnalysis(primary: mask, supportingPerson: nil, rawPerson: mask)))
+        let segmented = try processor.process(analyzed)
         precondition(withoutBackground != nil && unsegmented == nil && segmented != nil)
+        precondition(processor.backgroundMask != nil)
+        processor.background = nil
+        processor.stageEnabled = true
+        let stageOnly = try processor.process(analyzed)
+        precondition(stageOnly != nil && processor.personMask != nil && processor.backgroundMask == nil)
     }
 
     private static func verifyPreviewRendering() {

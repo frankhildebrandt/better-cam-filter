@@ -18,7 +18,7 @@ struct BackgroundMetadataEditor: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(single ? "Bild bearbeiten" : "Tags für \(entries.count) Bilder hinzufügen").font(.title3.bold())
             if single, let entry = entries.first {
-                BackgroundThumbnail(url: model.imageURL(entry), height: 224)
+                BackgroundThumbnail(model: model, entry: entry, height: 224)
                     .frame(maxWidth: .infinity)
                 TextField("Bildname", text: $name).textFieldStyle(.roundedBorder)
                 Picker("Ordner", selection: $folderID) {
