@@ -22,6 +22,25 @@ struct GestureTriggerStateTests {
         #expect(state.update(observation: jittered, at: 0.6) == jittered)
     }
 
+    @Test func aHeldPoseSurvivesOneWrongOrMissingObservationAt15FPS() {
+        let other = GestureObservation(gesture: .thumbsUp, anchor: peace.anchor)
+        for outlier in [nil, Optional(other)] {
+            var state = GestureTriggerState()
+            for frame in 0..<5 {
+                #expect(state.update(observation: frame == 2 ? outlier : peace, at: Double(frame * 2) / 15) == nil)
+            }
+            #expect(state.update(observation: peace, at: 10.0 / 15) == peace)
+        }
+    }
+
+    @Test func alternatingPosesDoNotAccumulateAHold() {
+        var state = GestureTriggerState()
+        let other = GestureObservation(gesture: .thumbsUp, anchor: peace.anchor)
+        for index in 0..<30 {
+            #expect(state.update(observation: index.isMultiple(of: 2) ? peace : other, at: Double(index) / 10) == nil)
+        }
+    }
+
     @Test func lostFramesRequireAFreshHoldInsteadOfFiringImmediately() {
         var state = GestureTriggerState()
         #expect(state.update(observation: peace, at: 0) == nil)

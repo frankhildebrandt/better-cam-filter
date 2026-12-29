@@ -88,17 +88,15 @@ final class CameraModel: ObservableObject {
     }
 
     private lazy var engine = CaptureEngine { [weak self] update in
-        Task { @MainActor [weak self] in
-            guard let self, self.isRunning else { return }
-            self.preview = update.preview
-            self.outputPreview = update.outputPreview
-            self.outputConnected = update.outputConnected
-            self.error = update.error
-            self.inputResolution = update.inputResolution
-            self.framesPerSecond = update.framesPerSecond
-            self.detectedGesture = update.detectedGesture
-            self.gestureError = update.gestureError
-        }
+        guard let self, self.isRunning else { return }
+        self.preview = update.preview
+        self.outputPreview = update.outputPreview
+        self.outputConnected = update.outputConnected
+        self.error = update.error
+        self.inputResolution = update.inputResolution
+        self.framesPerSecond = update.framesPerSecond
+        self.detectedGesture = update.detectedGesture
+        self.gestureError = update.gestureError
     }
 
     func observeCameraUsage() {
@@ -187,6 +185,7 @@ final class CameraModel: ObservableObject {
             return
         }
         do {
+            activateSelectedBackgroundForCapture()
             engine.setPreviewMask(previewMask)
             engine.setGestureConfiguration(gestureConfiguration)
             try await engine.start(deviceID: selectedCameraID, configuration: outputConfiguration)
@@ -209,18 +208,11 @@ final class CameraModel: ObservableObject {
         await engine.stop()
     }
 
-    func loadBackground(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let image = NSImage(contentsOf: url),
-              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            error = "Das Hintergrundbild konnte nicht geöffnet werden."
-            return
-        }
-        applyBackground(cgImage, name: url.lastPathComponent)
+    func activateSelectedBackgroundForCapture() {
+        if backgroundImage != nil && !backgroundEnabled { backgroundEnabled = true }
     }
 
-    func applyBackground(_ image: CGImage, name: String, libraryID: UUID? = nil) {
+    func applyBackground(_ image: CGImage, name: String, libraryID: UUID) {
         backgroundImage = image
         backgroundName = name
         backgroundLibraryID = libraryID

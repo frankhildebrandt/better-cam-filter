@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         segmentationObservation = segmentationSettings.$configuration.sink { [weak camera] in
             camera?.setSegmentationConfiguration($0)
         }
+        backgrounds.restoreLastBackground(camera: camera)
         camera.observeCameraUsage()
     }
 

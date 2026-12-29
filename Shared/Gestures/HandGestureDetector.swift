@@ -20,7 +20,7 @@ final class HandGestureDetector {
             let recognized = try observation.recognizedPoints(.all)
             var points: [HandJoint: CGPoint] = [:]
             for (joint, visionJoint) in Self.joints {
-                guard let point = recognized[visionJoint], point.confidence >= minimumConfidence else { return nil }
+                guard let point = recognized[visionJoint], point.confidence >= minimumConfidence else { continue }
                 points[joint] = point.location
             }
             hands.append(HandLandmarks(points: points, aspectRatio: bounds.width / bounds.height))

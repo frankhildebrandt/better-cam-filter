@@ -45,9 +45,7 @@ final class GestureAnalysisWorker: @unchecked Sendable {
         queue.async { [self, input] in
             let result: GestureAnalysisResult = autoreleasepool {
                 do {
-                    let scale = min(1, 640 / input.image.extent.width)
-                    let small = input.image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-                    return GestureAnalysisResult(observation: try detector.detect(in: small), time: input.time, error: nil)
+                    return GestureAnalysisResult(observation: try detector.detect(in: input.image), time: input.time, error: nil)
                 } catch {
                     return GestureAnalysisResult(observation: nil, time: input.time,
                                                  error: "Gestenerkennung fehlgeschlagen: \(error.localizedDescription)")

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 final class BackgroundModel: ObservableObject {
     @Published private(set) var profiles: [BackgroundProfile] = []
     @Published var selectedProfileID: UUID? {
-        didSet { UserDefaults.standard.set(selectedProfileID?.uuidString, forKey: "backgroundProfileID") }
+        didSet { defaults.set(selectedProfileID?.uuidString, forKey: "backgroundProfileID") }
     }
     @Published var context = ""
     @Published var automaticallyStartServer = UserDefaults.standard.object(forKey: "codexAutomaticallyStartServer") as? Bool ?? true {
@@ -22,17 +22,22 @@ final class BackgroundModel: ObservableObject {
     @Published private(set) var generatedImage: NSImage?
     @Published private(set) var library: [GeneratedBackground] = []
     @Published private(set) var libraryError: String?
-    private let store = BackgroundProfileStore.applicationStore
-    private let libraryStore = BackgroundLibraryStore(directory: BackgroundProfileStore.applicationStore.directory)
+    private let store: BackgroundProfileStore
+    private let libraryStore: BackgroundLibraryStore
+    private let defaults: UserDefaults
+    private static let lastBackgroundKey = "lastBackgroundLibraryID"
     private let client = CodexBackgroundClient()
     private var generation: Task<Void, Never>?
 
     var selectedProfile: BackgroundProfile? { profiles.first { $0.id == selectedProfileID } }
 
-    init() {
+    init(store: BackgroundProfileStore = .applicationStore, defaults: UserDefaults = .standard) {
+        self.store = store
+        self.libraryStore = BackgroundLibraryStore(directory: store.directory)
+        self.defaults = defaults
         do {
             profiles = try store.load()
-            let saved = UserDefaults.standard.string(forKey: "backgroundProfileID").flatMap(UUID.init(uuidString:))
+            let saved = defaults.string(forKey: "backgroundProfileID").flatMap(UUID.init(uuidString:))
             selectedProfileID = profiles.first(where: { $0.id == saved })?.id ?? profiles.first?.id
         } catch { self.error = "Profile konnten nicht geladen werden: \(error.localizedDescription)" }
         do { library = try libraryStore.load() }
@@ -40,6 +45,20 @@ final class BackgroundModel: ObservableObject {
     }
 
     func imageURL(_ entry: GeneratedBackground) -> URL { libraryStore.imageURL(entry) }
+
+    func restoreLastBackground(camera: CameraModel) {
+        let entry: GeneratedBackground?
+        if let saved = defaults.string(forKey: Self.lastBackgroundKey) {
+            entry = library.first { $0.id.uuidString == saved }
+            if entry == nil, libraryError == nil {
+                libraryError = "Der zuletzt gewählte Hintergrund fehlt in der Mediathek."
+            }
+        } else {
+            // Older versions kept the images, but did not record which one was selected.
+            entry = library.first
+        }
+        if let entry { select(entry, camera: camera) }
+    }
 
     func importBackground(_ url: URL, camera: CameraModel) {
         let scoped = url.startAccessingSecurityScopedResource()
@@ -50,10 +69,7 @@ final class BackgroundModel: ObservableObject {
                   let png = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) else {
                 throw BackgroundError.message("Das Hintergrundbild konnte nicht geöffnet werden.")
             }
-            library = try libraryStore.save(png, name: url.deletingPathExtension().lastPathComponent)
-            camera.applyBackground(cgImage, name: url.deletingPathExtension().lastPathComponent,
-                                   libraryID: library.first?.id)
-            libraryError = nil
+            try saveAndActivate(png, image: cgImage, name: url.deletingPathExtension().lastPathComponent, camera: camera)
         } catch { libraryError = error.localizedDescription }
     }
 
@@ -63,7 +79,17 @@ final class BackgroundModel: ObservableObject {
             libraryError = "„\(entry.name)“ konnte nicht geöffnet werden."
             return
         }
-        camera.applyBackground(cgImage, name: entry.name, libraryID: entry.id)
+        activate(cgImage, entry: entry, camera: camera)
+    }
+
+    private func saveAndActivate(_ png: Data, image: CGImage, name: String, camera: CameraModel) throws {
+        library = try libraryStore.save(png, name: name)
+        if let entry = library.first { activate(image, entry: entry, camera: camera) }
+    }
+
+    private func activate(_ image: CGImage, entry: GeneratedBackground, camera: CameraModel) {
+        camera.applyBackground(image, name: entry.name, libraryID: entry.id)
+        defaults.set(entry.id.uuidString, forKey: Self.lastBackgroundKey)
         libraryError = nil
     }
 
@@ -103,10 +129,8 @@ final class BackgroundModel: ObservableObject {
                 guard let png = bitmap.representation(using: .png, properties: [:]) else {
                     throw BackgroundError.message("Der Hintergrund konnte nicht gespeichert werden.")
                 }
-                library = try libraryStore.save(png, name: "\(profile.name) · generiert")
-                libraryError = nil
+                try saveAndActivate(png, image: cgImage, name: "\(profile.name) · generiert", camera: camera)
                 generatedImage = image
-                camera.applyBackground(cgImage, name: "\(profile.name) · generiert", libraryID: library.first?.id)
                 status = "In der Mediathek gespeichert und aktiviert."
             } catch {
                 if Task.isCancelled { status = "Generierung abgebrochen." }

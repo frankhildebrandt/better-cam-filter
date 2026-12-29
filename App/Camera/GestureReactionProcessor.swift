@@ -41,7 +41,7 @@ final class GestureReactionProcessor {
                 }
             } else {
                 detectedGesture = nil
-                playback.observe(nil, at: time)
+                error = nil
             }
         }
         playback.expire(at: time)

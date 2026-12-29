@@ -45,7 +45,7 @@ enum HandGestureClassifier {
     }
 
     private static func isFingerHeart(_ p: HandPoseGeometry) -> Bool {
-        guard p.state(.middle) == .folded, p.state(.ring) == .folded, p.state(.little) == .folded,
+        guard p.hand.points[.indexDIP] != nil, p.state(.middle) == .folded, p.state(.ring) == .folded, p.state(.little) == .folded,
               p.state(.index) != .extended, p.height(.thumbTip) > 1.1,
               p.distance(.thumbTip, .indexTip) > 0.1, p.distance(.thumbTip, .indexTip) < 0.55,
               p.height(.thumbTip) > p.height(.thumbIP) + 0.12,

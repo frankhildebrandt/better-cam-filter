@@ -79,6 +79,25 @@ struct HandGestureClassifierTests {
         #expect(HandGestureClassifier.classify([]) == nil)
     }
 
+    @Test func clearFingerGeometrySurvivesAnOccludedDistalKnuckle() {
+        for gesture in [GestureKind.thumbsUp, .peace, .openPalm] {
+            var hand = fixture(gesture).points
+            hand.removeValue(forKey: .ringDIP)
+            #expect(HandGestureClassifier.classify([HandLandmarks(points: hand)])?.gesture == gesture)
+            hand.removeValue(forKey: .ringTip)
+            #expect(HandGestureClassifier.classify([HandLandmarks(points: hand)]) == nil)
+        }
+        var heart = fixture(.fingerHeart).points
+        heart.removeValue(forKey: .indexDIP)
+        #expect(HandGestureClassifier.classify([HandLandmarks(points: heart)])?.gesture != .fingerHeart)
+    }
+
+    @Test func aForeshortenedFingertipOnAClearlyFoldedFingerStillCountsAsFolded() {
+        var hand = fixture(.closedFist).points
+        hand[.middleDIP] = hand[.middleTip]
+        #expect(HandGestureClassifier.classify([HandLandmarks(points: hand)])?.gesture == .closedFist)
+    }
+
     private func fixture(_ gesture: GestureKind, angle: Double = 0, scale: Double = 0.12,
                          aspect: Double = 1, mirror: Double = 1,
                          center: CGPoint = CGPoint(x: 0.5, y: 0.3)) -> HandLandmarks {

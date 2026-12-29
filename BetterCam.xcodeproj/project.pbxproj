@@ -26,6 +26,7 @@
 		3678FEC8D8DB3EE8EDE76AE5 /* BackgroundLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2DA8A951A08E49AA84F9E39 /* BackgroundLibraryStore.swift */; };
 		39BF0E5448AE890723558CDF /* KeepMaskOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5FDD570EC4F192E5E1FCEB /* KeepMaskOverlay.swift */; };
 		3A968138547AE595434B894A /* CameraDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C05F5E661B236F149157C273 /* CameraDevice.swift */; };
+		3B373C88E63AEA8887841267 /* SegmentationWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4759C79EBAF74E036CA3BE7 /* SegmentationWorker.swift */; };
 		3C898AD6D19D32B4D56ABD71 /* CodexProcess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465BC0C5BD67058CF6443F9D /* CodexProcess.swift */; };
 		3F669E8F2426A48F57FE6481 /* CustomMaskTemporalFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA0C1248FE6F735CFBCCD39 /* CustomMaskTemporalFilter.swift */; };
 		419AAFDEC15A312ACEDBCFB4 /* BetterCamApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD070AACCAEAC0DF54EF36D5 /* BetterCamApp.swift */; };
@@ -35,6 +36,7 @@
 		4E718B1D9079DD4B49EE8835 /* DownloadableSegmentationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 126A453F1A8E0088AE90DA78 /* DownloadableSegmentationModel.swift */; };
 		52DE5BBCE8B86B59A94BC34F /* CMIOProperties.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5846E3D1B1CDFAC444B48632 /* CMIOProperties.swift */; };
 		538F61977116B1EED2CA9183 /* SegmentationModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5414F1D449C9D0F50A1DCAEC /* SegmentationModelCatalog.swift */; };
+		54B1F8830D9F723A83ED74D6 /* MaskMotionCompensator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C7D1840132E7286C2748AD1 /* MaskMotionCompensator.swift */; };
 		5704B831F951F648489B9D5D /* VirtualCameraOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2343611B51258CA358E6DB1C /* VirtualCameraOutput.swift */; };
 		58D7A02CFD0FC4143E5DDCFC /* BackgroundControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70182A4C24CB8B5B7C0946C8 /* BackgroundControls.swift */; };
 		598050541D8DB208E25BF687 /* SegmentationModelDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D9786081E324F96E5D443B /* SegmentationModelDownloader.swift */; };
@@ -176,6 +178,7 @@
 		89A45C780CFF02FD0CFB413C /* CustomMaskSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskSettings.swift; sourceTree = "<group>"; };
 		8A5FDD570EC4F192E5E1FCEB /* KeepMaskOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepMaskOverlay.swift; sourceTree = "<group>"; };
 		8C36F03963DB0C71698755D0 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		8C7D1840132E7286C2748AD1 /* MaskMotionCompensator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaskMotionCompensator.swift; sourceTree = "<group>"; };
 		8CA0C1248FE6F735CFBCCD39 /* CustomMaskTemporalFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMaskTemporalFilter.swift; sourceTree = "<group>"; };
 		8DDF57A93DB84FCFDB61D5DE /* ReactionRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionRenderer.swift; sourceTree = "<group>"; };
 		99D9786081E324F96E5D443B /* SegmentationModelDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationModelDownloader.swift; sourceTree = "<group>"; };
@@ -196,6 +199,7 @@
 		D991E7820B431D2DFE3FEDE9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DC64A35D8EB89D159E1A1967 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Development.xcconfig; sourceTree = "<group>"; };
 		DCB48463BFCEDC4FBDB73E7E /* FrameComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameComposition.swift; sourceTree = "<group>"; };
+		E4759C79EBAF74E036CA3BE7 /* SegmentationWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentationWorker.swift; sourceTree = "<group>"; };
 		E5E3B8542031FEEC3B87D3EC /* CustomForegroundSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomForegroundSegmenter.swift; sourceTree = "<group>"; };
 		EC24548297D6B472F820B7FE /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		F042B747BE79D8124EEA0CC1 /* CodexExecutable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexExecutable.swift; sourceTree = "<group>"; };
@@ -279,6 +283,8 @@
 				8568133F76938204D3BD452B /* FrameProcessor.swift */,
 				36EA7A659AFE4748CCE1F6BB /* GestureAnalysisWorker.swift */,
 				9BC88AAE5BC48873A0DE7D85 /* GestureReactionProcessor.swift */,
+				8C7D1840132E7286C2748AD1 /* MaskMotionCompensator.swift */,
+				E4759C79EBAF74E036CA3BE7 /* SegmentationWorker.swift */,
 				015A1EC8EA21C9DEECA20C93 /* VirtualCameraDemand.swift */,
 				2343611B51258CA358E6DB1C /* VirtualCameraOutput.swift */,
 			);
@@ -580,6 +586,7 @@
 				302F2F9102B075628167E35F /* InstalledSegmentationModel.swift in Sources */,
 				97E9CA6EB06681E1882EE2E4 /* KeepMask.swift in Sources */,
 				39BF0E5448AE890723558CDF /* KeepMaskOverlay.swift in Sources */,
+				54B1F8830D9F723A83ED74D6 /* MaskMotionCompensator.swift in Sources */,
 				1E3B875B4A609E3731122E7F /* ModelCatalogSection.swift in Sources */,
 				C64FA70D743DFB4D8FC104F8 /* PixelComponents.swift in Sources */,
 				8D9638B99CDF0B75195270D9 /* PreviewView.swift in Sources */,
@@ -594,6 +601,7 @@
 				598050541D8DB208E25BF687 /* SegmentationModelDownloader.swift in Sources */,
 				B2027582732DAE755D989B73 /* SegmentationModelStore.swift in Sources */,
 				F45D6D26C02B103FFB7229B5 /* SegmentationSettingsModel.swift in Sources */,
+				3B373C88E63AEA8887841267 /* SegmentationWorker.swift in Sources */,
 				346B1B1E658B526FC925D16D /* VideoBuffers.swift in Sources */,
 				CD0C6D228CA03CA938DB9758 /* VirtualCameraDemand.swift in Sources */,
 				5704B831F951F648489B9D5D /* VirtualCameraOutput.swift in Sources */,

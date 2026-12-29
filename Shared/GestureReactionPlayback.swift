@@ -20,8 +20,8 @@ struct GestureReactionPlayback {
         if let active, time >= active.startedAt { expire(at: time) }
         guard configuration.enabled else { return }
         let assigned = observation.flatMap { configuration.reaction(for: $0.gesture) == nil ? nil : $0 }
-        guard let event = trigger.update(observation: assigned, at: time),
-              let reaction = configuration.reaction(for: event.gesture), active == nil else { return }
+        guard let event = trigger.update(observation: assigned, at: time, canFire: active == nil),
+              let reaction = configuration.reaction(for: event.gesture) else { return }
         active = ActiveGestureReaction(reaction: reaction, anchor: event.anchor, startedAt: time)
     }
 

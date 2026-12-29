@@ -4,7 +4,7 @@ import CoreMedia
 /// CaptureEngine owns this processor and calls it only on its serial frame queue.
 final class FrameProcessor {
     let context = CIContext(options: [.cacheIntermediates: false])
-    private lazy var segmentation = ForegroundSegmenter(context: context)
+    private lazy var segmentation = SegmentationWorker(context: context)
     private let gestureReactions = GestureReactionProcessor()
     private var pool: CVPixelBufferPool?
     private var inputSize = CGSize.zero
@@ -16,10 +16,14 @@ final class FrameProcessor {
             resetGestures()
         }
     }
-    var background: CIImage? { didSet { resetSegmentation() } }
+    var background: CIImage? {
+        didSet {
+            if (oldValue == nil) != (background == nil) { resetSegmentation() }
+        }
+    }
     var segmentationConfiguration = SegmentationConfiguration() {
         didSet {
-            if segmentationConfiguration != oldValue { segmentation.configuration = segmentationConfiguration }
+            if segmentationConfiguration != oldValue { segmentation.reset(configuration: segmentationConfiguration) }
         }
     }
     var keepMask: CIImage?
@@ -33,7 +37,7 @@ final class FrameProcessor {
     private var reactionMaskError: String?
 
     func resetSegmentation() {
-        segmentation.reset()
+        segmentation.reset(frameRate: outputConfiguration.frameRate)
         previewMask = nil
     }
 
@@ -61,13 +65,7 @@ final class FrameProcessor {
         var personMask: CIImage?
         reactionMaskError = nil
         if let background {
-            let preserved: CIImage
-            do {
-                preserved = try mask(for: foreground, at: time.seconds)
-            } catch {
-                resetSegmentation()
-                throw error
-            }
+            let preserved = try mask(for: foreground, at: time.seconds)
             personMask = preserved
             previewMask = keepPreviewMask ? preserved : nil
             outputImage = FrameComposition.replaceBackground(foreground: foreground, background: background,
@@ -77,11 +75,13 @@ final class FrameProcessor {
             outputImage = foreground
         }
         if reactions.background != nil, personMask == nil {
-            do { personMask = try mask(for: foreground, at: time.seconds) }
-            catch {
+            do {
+                if let automatic = try segmentation.mask(for: foreground, at: time.seconds) {
+                    personMask = FrameComposition.preserving(keepMask, in: automatic)
+                }
+            } catch {
                 // Optional reaction masking must not interrupt an otherwise healthy camera stream.
                 reactionMaskError = "Reaction-Hintergrund konnte nicht freigestellt werden: \(error.localizedDescription)"
-                resetSegmentation()
             }
         }
         let composed = FrameComposition.compositeReactions(over: outputImage, foreground: reactions.foreground,
@@ -94,7 +94,8 @@ final class FrameProcessor {
     }
 
     private func mask(for image: CIImage, at time: Double) throws -> CIImage {
-        let automatic = try segmentation.mask(for: image, time: time)
+        // If neither analysis has a matte yet, keep the backdrop and explicit keep strokes visible.
+        let automatic = try segmentation.mask(for: image, at: time) ?? CIImage(color: .black).cropped(to: image.extent)
         return FrameComposition.preserving(keepMask, in: automatic)
     }
 }

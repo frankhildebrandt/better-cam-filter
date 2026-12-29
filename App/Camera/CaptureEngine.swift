@@ -23,6 +23,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let output = VirtualCameraOutput()
     private var nextPreview: TimeInterval = 0
     private var visiblePreviews = Set<PreviewSource>()
+    private var limitCaptureRate = false
     private var nextFrame: TimeInterval = 0
     private var previewOriginal = false
     private var previewMask = false
@@ -31,11 +32,13 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var framesPerSecond = 0
     private var outputError: String?
     private var outputConfiguration = OutputConfiguration()
-    private let onUpdate: @Sendable (CaptureUpdate) -> Void
+    private let updateLock = NSLock()
+    private var pendingUpdate: CaptureUpdate?
+    private let onUpdate: @MainActor @Sendable (CaptureUpdate) -> Void
 
     var captureSession: AVCaptureSession { session }
 
-    init(onUpdate: @escaping @Sendable (CaptureUpdate) -> Void) {
+    init(onUpdate: @escaping @MainActor @Sendable (CaptureUpdate) -> Void) {
         self.onUpdate = onUpdate
     }
 
@@ -111,6 +114,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
     private func stopOnQueue() {
         session.stopRunning()
+        updateLock.withLock { pendingUpdate = nil }
         processor.resetSegmentation()
         processor.resetGestures()
         output.disconnect()
@@ -157,6 +161,7 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }) {
             device.activeFormat = format
         }
+        limitCaptureRate = true
         if let range = device.activeFormat.videoSupportedFrameRateRanges.min(by: {
             abs(min($0.maxFrameRate, max($0.minFrameRate, requestedRate)) - requestedRate)
                 < abs(min($1.maxFrameRate, max($1.minFrameRate, requestedRate)) - requestedRate)
@@ -166,15 +171,19 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 : (rate == range.minFrameRate ? range.maxFrameDuration : outputConfiguration.frameDuration)
             device.activeVideoMinFrameDuration = duration
             device.activeVideoMaxFrameDuration = duration
+            // At the negotiated rate every delivered sample is wanted, even after callback jitter.
+            limitCaptureRate = rate > requestedRate + 0.001
         }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard session.isRunning, let input = sampleBuffer.imageBuffer else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        guard now + 0.001 >= nextFrame else { return }
-        let interval = 1.0 / Double(outputConfiguration.frameRate)
-        nextFrame = nextFrame == 0 ? now + interval : max(nextFrame + interval, now)
+        if limitCaptureRate {
+            guard now + 0.001 >= nextFrame else { return }
+            let interval = 1.0 / Double(outputConfiguration.frameRate)
+            nextFrame = nextFrame == 0 ? now + interval : max(nextFrame + interval, now)
+        }
         do {
             let needsMask = visiblePreviews.contains(.mainWindow) && previewMask && !previewOriginal && now >= nextPreview
             let processed = try processor.process(input, at: CMClockGetTime(CMClockGetHostTimeClock()), keepPreviewMask: needsMask)
@@ -202,16 +211,33 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             let previews = Self.renderPreviews(for: visiblePreviews, alternate: alternate, output: CIImage(cvPixelBuffer: buffer)) {
                 processor.context.createCGImage($0, from: outputConfiguration.bounds)
             }
-            onUpdate(CaptureUpdate(preview: previews.main, outputPreview: previews.gestures, outputConnected: connected, error: outputError,
+            publish(CaptureUpdate(preview: previews.main, outputPreview: previews.gestures, outputConnected: connected, error: outputError,
                                    inputResolution: "\(CVPixelBufferGetWidth(input)) × \(CVPixelBufferGetHeight(input))",
                                    framesPerSecond: framesPerSecond, detectedGesture: processor.detectedGesture,
                                    gestureError: processor.gestureError))
         } catch {
             guard now >= nextPreview else { return }
             nextPreview = now + 1
-            onUpdate(CaptureUpdate(preview: nil, outputPreview: nil, outputConnected: false, error: error.localizedDescription,
+            publish(CaptureUpdate(preview: nil, outputPreview: nil, outputConnected: false, error: error.localizedDescription,
                                    inputResolution: "\(CVPixelBufferGetWidth(input)) × \(CVPixelBufferGetHeight(input))",
                                    framesPerSecond: 0, detectedGesture: nil, gestureError: processor.gestureError))
+        }
+    }
+
+    /// A busy main thread resumes with the current preview, without replaying older images.
+    private func publish(_ update: CaptureUpdate) {
+        let schedule = updateLock.withLock {
+            let wasEmpty = pendingUpdate == nil
+            pendingUpdate = update
+            return wasEmpty
+        }
+        guard schedule else { return }
+        DispatchQueue.main.async {
+            let latest = self.updateLock.withLock {
+                defer { self.pendingUpdate = nil }
+                return self.pendingUpdate
+            }
+            if let latest { self.onUpdate(latest) }
         }
     }
 

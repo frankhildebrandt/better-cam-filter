@@ -6,6 +6,8 @@ enum HandJoint: CaseIterable, Hashable, Sendable {
     case middleMCP, middlePIP, middleDIP, middleTip
     case ringMCP, ringPIP, ringDIP, ringTip
     case littleMCP, littlePIP, littleDIP, littleTip
+
+    static let requiredJoints = allCases.filter { ![.indexDIP, .middleDIP, .ringDIP, .littleDIP].contains($0) }
 }
 
 struct HandLandmarks: Sendable {
@@ -25,9 +27,9 @@ struct HandPoseGeometry {
 
     init?(_ hand: HandLandmarks) {
         guard hand.aspectRatio.isFinite, hand.aspectRatio > 0,
-              HandJoint.allCases.allSatisfy({ joint in
-                  guard let p = hand.points[joint] else { return false }
-                  return p.x.isFinite && p.y.isFinite && (0...1).contains(p.x) && (0...1).contains(p.y)
+              HandJoint.requiredJoints.allSatisfy({ hand.points[$0] != nil }),
+              hand.points.values.allSatisfy({ p in
+                  p.x.isFinite && p.y.isFinite && (0...1).contains(p.x) && (0...1).contains(p.y)
               }) else { return nil }
         self.hand = hand
         points = hand.points.mapValues { CGPoint(x: $0.x * hand.aspectRatio, y: $0.y) }
@@ -54,6 +56,20 @@ struct HandPoseGeometry {
         case .middle: [.middleMCP, .middlePIP, .middleDIP, .middleTip]
         case .ring: [.ringMCP, .ringPIP, .ringDIP, .ringTip]
         case .little: [.littleMCP, .littlePIP, .littleDIP, .littleTip]
+        }
+        let missingKnuckle = points[joints[2]] == nil
+        if missingKnuckle || distance(joints[2], joints[3]) <= 0.06 || distance(joints[1], joints[2]) <= 0.06 {
+            // A curled finger can hide its distal knuckle or project its tip onto it.
+            // Only infer extension when the knuckle is missing and the other joints clearly align.
+            let base = joints[0], middle = joints[1], tip = joints[3]
+            let proximal = distance(base, middle), distal = distance(middle, tip)
+            guard proximal > 0.15, distal > 0.15 else { return .uncertain }
+            let straightness = distance(base, tip) / (proximal + distal)
+            let reach = height(tip) - height(base)
+            let wristDelta = distance(tip, .wrist) - distance(middle, .wrist)
+            if missingKnuckle, straightness > 0.96, reach > 0.75, wristDelta > 0.25 { return .extended }
+            if straightness < 0.65, reach < 0.15, wristDelta < -0.15 { return .folded }
+            return .uncertain
         }
         let p = joints.map(point)
         let segments = (0..<3).map { Self.distance(p[$0], p[$0 + 1]) }

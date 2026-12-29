@@ -42,6 +42,17 @@ struct GestureReactionPlaybackTests {
         #expect(playback.active?.reaction == .bunnyPeek)
     }
 
+    @Test func aSecondGestureHeldThroughTheEndOfAnAnimationCanFireOnce() {
+        var playback = enabledPlayback()
+        feed(.peace, to: &playback, startingAt: 0)
+        feed(.thumbsUp, to: &playback, startingAt: 1, count: 20)
+        #expect(playback.active?.reaction == .bunnyPeek)
+        feed(.thumbsUp, to: &playback, startingAt: 3, count: 12)
+        #expect(playback.active?.reaction == .goodBean)
+        feed(.thumbsUp, to: &playback, startingAt: 4.2, count: 40)
+        #expect(playback.active == nil)
+    }
+
     @Test func delayedObservationDoesNotCancelNewManualPreview() {
         var playback = enabledPlayback()
         playback.preview(.pawFive, for: .openPalm, at: 10)
